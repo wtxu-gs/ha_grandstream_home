@@ -236,7 +236,18 @@ async def async_get_triggers(
         triggers_to_remove.append("admin_auth_failure")
 
     if not has_sip_call:
-        triggers_to_remove.append("door_opened_sip")
+        # Without SIP there is no call: drop the SIP unlock, the phone status
+        # triggers and the digital input doorbell call modes
+        triggers_to_remove.extend(
+            [
+                "door_opened_sip",
+                "phone_busy",
+                "phone_ringing",
+                "di_1_doorbell",
+                "di_2_doorbell",
+                "di_3_doorbell",
+            ]
+        )
 
     if not has_touch_pass:
         triggers_to_remove.append("door_opened_touch_pass")

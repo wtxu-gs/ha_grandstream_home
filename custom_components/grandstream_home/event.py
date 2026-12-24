@@ -388,10 +388,16 @@ class GrandstreamDigitalInputEvent(GrandstreamEventEntity):
     ) -> None:
         """Initialize the digital input event entity."""
         ports = [port for port in DI_INPUT_IDS if port != 3 or features.get("has_di_3")]
+        # A doorbell call on a digital input needs SIP to place the call
+        modes = [
+            mode
+            for mode in DI_MODE_SLUGS
+            if mode != "doorbell" or features.get("has_sip_call", False)
+        ]
         event_types = [
             f"di_{port}_{mode}_{state}"
             for port in ports
-            for mode in DI_MODE_SLUGS
+            for mode in modes
             for state in (DI_STATE_ACTIVE, DI_STATE_INACTIVE)
         ]
         super().__init__(

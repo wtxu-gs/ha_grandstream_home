@@ -196,7 +196,7 @@
             "system_high_temp": "System High Temperature",
             "system_temperature_above": "System Temperature Exceeds Threshold",
             "tamper": "Tamper Alarm",
-            "unauthorized_rfid": "Unauthorized RFID Card/QR Code Access Alarm"
+            "unauthorized_rfid": "Unauthorized Access Alarm"
         }
     },
     "entity": {
@@ -257,7 +257,7 @@
                             "sd_card_formatted": "SD Card Formatted Alarm",
                             "sd_card_unavailable": "SD Card Unavailable Alarm",
                             "tamper": "Tamper Alarm",
-                            "unauthorized_rfid": "Unauthorized RFID Card/QR Code Access Alarm"
+                            "unauthorized_rfid": "Unauthorized Access Alarm"
                         }
                     }
                 }

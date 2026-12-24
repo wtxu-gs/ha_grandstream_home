@@ -196,7 +196,7 @@
             "system_high_temp": "系统温度过高",
             "system_temperature_above": "系统温度超过阈值",
             "tamper": "防拆报警",
-            "unauthorized_rfid": "非授权RFID卡/二维码访问报警"
+            "unauthorized_rfid": "非授权访问报警"
         }
     },
     "entity": {
@@ -239,7 +239,7 @@
                 }
             },
             "alarm": {
-                "name": "告警事件",
+                "name": "报警事件",
                 "state_attributes": {
                     "event_type": {
                         "state": {
@@ -257,7 +257,7 @@
                             "sd_card_formatted": "SD卡被格式化",
                             "sd_card_unavailable": "SD卡无法使用",
                             "tamper": "防拆报警",
-                            "unauthorized_rfid": "非授权RFID卡/二维码访问报警"
+                            "unauthorized_rfid": "非授权访问报警"
                         }
                     }
                 }
@@ -283,24 +283,24 @@
                 "state_attributes": {
                     "event_type": {
                         "state": {
-                            "di_1_alarm_active": "数字输入1告警触发",
-                            "di_1_alarm_inactive": "数字输入1告警解除",
+                            "di_1_alarm_active": "数字输入1报警触发",
+                            "di_1_alarm_inactive": "数字输入1报警解除",
                             "di_1_door_sensor_active": "数字输入1门磁触发",
                             "di_1_door_sensor_inactive": "数字输入1门磁解除",
                             "di_1_doorbell_active": "数字输入1门铃呼叫触发",
                             "di_1_doorbell_inactive": "数字输入1门铃呼叫解除",
                             "di_1_open_signal_active": "数字输入1开门信号触发",
                             "di_1_open_signal_inactive": "数字输入1开门信号解除",
-                            "di_2_alarm_active": "数字输入2告警触发",
-                            "di_2_alarm_inactive": "数字输入2告警解除",
+                            "di_2_alarm_active": "数字输入2报警触发",
+                            "di_2_alarm_inactive": "数字输入2报警解除",
                             "di_2_door_sensor_active": "数字输入2门磁触发",
                             "di_2_door_sensor_inactive": "数字输入2门磁解除",
                             "di_2_doorbell_active": "数字输入2门铃呼叫触发",
                             "di_2_doorbell_inactive": "数字输入2门铃呼叫解除",
                             "di_2_open_signal_active": "数字输入2开门信号触发",
                             "di_2_open_signal_inactive": "数字输入2开门信号解除",
-                            "di_3_alarm_active": "数字输入3告警触发",
-                            "di_3_alarm_inactive": "数字输入3告警解除",
+                            "di_3_alarm_active": "数字输入3报警触发",
+                            "di_3_alarm_inactive": "数字输入3报警解除",
                             "di_3_door_sensor_active": "数字输入3门磁触发",
                             "di_3_door_sensor_inactive": "数字输入3门磁解除",
                             "di_3_doorbell_active": "数字输入3门铃呼叫触发",

@@ -130,7 +130,7 @@ GDS_TRIGGER_TYPES = {
     "keypad_error": "Keypad Multiple Input Errors Alarm",
     "remote_unlock_wrong_password": "Remote Unlock Wrong Password Alarm",
     "non_scheduled_access": "Exceeded Access Time Limit Alarm",
-    "unauthorized_rfid": "Unauthorized RFID Card/QR Code Access Alarm",
+    "unauthorized_rfid": "Unauthorized Access Alarm",
     "abnormal_sound": "Abnormal Sound Alarm",
     "high_temperature": "High Temperature Alarm",
     "sd_card_unavailable": "SD Card Unavailable Alarm",
