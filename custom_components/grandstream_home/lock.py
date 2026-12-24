@@ -6,6 +6,8 @@ import asyncio
 import logging
 from typing import Any
 
+from grandstream_home_api import resolve_device_features
+
 from homeassistant.components.lock import LockEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -13,12 +15,11 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import GrandstreamConfigEntry
 from .const import (
+    CONF_DEVICE_MODEL,
     CONF_DOOR_ID,
     CONF_KEEP_UNLOCKED,
     CONF_PRODUCT_MODEL,
     CONF_UNLOCK_DURATION,
-    DEFAULT_DEVICE_FEATURES,
-    DEVICE_FEATURES,
     DEVICE_TYPE_GDS,
     DOMAIN,
 )
@@ -54,12 +55,13 @@ async def async_setup_entry(
 
     # Get product model to determine door count
     product_model = config_entry.data.get(CONF_PRODUCT_MODEL)
-    door_count = 2  # Default to 2 doors
+    device_model = config_entry.data.get(CONF_DEVICE_MODEL, device_type)
 
-    if product_model:
-        features = DEVICE_FEATURES.get(product_model, DEFAULT_DEVICE_FEATURES)
-        door_count = features.get("door_count", 2)
-        _LOGGER.info("Product model %s has %d door(s)", product_model, door_count)
+    features = resolve_device_features(device_model, product_model)
+    door_count = features.get("door_count", 2)
+    _LOGGER.info(
+        "Product model %s has %d door(s)", product_model or "unknown", door_count
+    )
 
     # Create lock entities based on door count
     if door_count > 0:

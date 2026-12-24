@@ -1,9 +1,9 @@
 """The Grandstream Home integration."""
 
 import asyncio
+from datetime import datetime
 import logging
 import socket
-from datetime import datetime
 from typing import Any
 
 from grandstream_home_api import GDSPhoneAPI, GNSNasAPI
@@ -775,12 +775,8 @@ async def async_remove_entry(
             )
 
             # Import here to avoid circular imports
-            from homeassistant.helpers.discovery_flow import (  # noqa: PLC0415
-                async_create_flow,
-            )
-            from homeassistant.helpers.service_info.zeroconf import (  # noqa: PLC0415
-                ZeroconfServiceInfo,
-            )
+            from homeassistant.helpers.discovery_flow import async_create_flow  # noqa: PLC0415
+            from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo  # noqa: PLC0415
 
             # Use the device's MAC address to construct the zeroconf service name
             mac_for_name = unique_id.replace(":", "").upper()

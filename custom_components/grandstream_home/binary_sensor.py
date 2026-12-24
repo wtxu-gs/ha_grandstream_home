@@ -6,6 +6,16 @@ from datetime import datetime
 import logging
 from typing import Any
 
+from grandstream_home_api import (
+    DI_ACTIVE_LEVEL,
+    DI_MODE_ALARM,
+    DI_MODE_DOOR_STATE,
+    DI_MODE_DOORBELL_CALL,
+    DI_MODE_OPEN_SIGNAL,
+    DI_MODE_SLUGS,
+    resolve_device_features,
+)
+
 from homeassistant.components.binary_sensor import (
     BinarySensorDeviceClass,
     BinarySensorEntity,
@@ -13,20 +23,10 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.util import dt as dt_util
 
 from . import GrandstreamConfigEntry
-from .const import (
-    DEFAULT_DEVICE_FEATURES,
-    DEVICE_FEATURES,
-    DEVICE_TYPE_GDS,
-    DI_ACTIVE_LEVEL,
-    DI_MODE_ALARM,
-    DI_MODE_DOORBELL_CALL,
-    DI_MODE_DOOR_STATE,
-    DI_MODE_NAMES,
-    DI_MODE_OPEN_SIGNAL,
-    DOMAIN,
-)
+from .const import DEVICE_TYPE_GDS, DOMAIN
 from .coordinator import GrandstreamCoordinator, GrandstreamDIState
 from .device import GrandstreamDevice
 
@@ -40,6 +40,9 @@ DI_MODE_DEVICE_CLASSES: dict[int, BinarySensorDeviceClass] = {
     DI_MODE_DOOR_STATE: BinarySensorDeviceClass.DOOR,
     DI_MODE_DOORBELL_CALL: BinarySensorDeviceClass.SOUND,
 }
+
+# The library maps the wiring mode to its slug, this is the other way around
+DI_MODE_NAMES: dict[int, str] = {mode: slug for slug, mode in DI_MODE_SLUGS.items()}
 
 
 class GrandstreamDIBinarySensor(CoordinatorEntity[GrandstreamCoordinator], BinarySensorEntity):
@@ -114,7 +117,7 @@ class GrandstreamDIBinarySensor(CoordinatorEntity[GrandstreamCoordinator], Binar
             attrs["last_event_time"] = state.changed_at.isoformat()
 
         if self.is_on and self._trigger_start:
-            attrs["duration"] = (datetime.now() - self._trigger_start).total_seconds()
+            attrs["duration"] = (dt_util.utcnow() - self._trigger_start).total_seconds()
             attrs["trigger_start"] = self._trigger_start.isoformat()
         elif not self.is_on and self._last_duration is not None:
             attrs["last_duration"] = self._last_duration
@@ -133,15 +136,15 @@ class GrandstreamDIBinarySensor(CoordinatorEntity[GrandstreamCoordinator], Binar
         if now_on and not was_on:
             # DI became active, prefer the device reported timestamp
             state = self._di_state
-            self._trigger_start = (
-                state.changed_at if state else datetime.now()
-            )
+            self._trigger_start = state.changed_at if state else dt_util.utcnow()
             self._last_duration = None
             self._last_trigger_start = None
         elif was_on and not now_on:
             # DI became inactive
             if self._trigger_start:
-                self._last_duration = (datetime.now() - self._trigger_start).total_seconds()
+                self._last_duration = (
+                    dt_util.utcnow() - self._trigger_start
+                ).total_seconds()
                 self._last_trigger_start = self._trigger_start
             self._trigger_start = None
 
@@ -170,12 +173,9 @@ async def async_setup_entry(
 
     # Determine DI count from product model
     product_model = device_data.get("product_model")
-    di_count = 2  # Default to 2 DI ports
-
-    if product_model:
-        features = DEVICE_FEATURES.get(product_model, DEFAULT_DEVICE_FEATURES)
-        has_di_3 = features.get("has_di_3", False)
-        di_count = 3 if has_di_3 else 2
+    device_model = device_data.get("device_model") or device_type
+    features = resolve_device_features(device_model, product_model)
+    di_count = 3 if features.get("has_di_3") else 2
 
     _LOGGER.info(
         "Setting up %d DI binary sensors for %s", di_count, product_model or "unknown model"

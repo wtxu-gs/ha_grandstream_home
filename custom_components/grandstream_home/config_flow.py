@@ -7,9 +7,9 @@ import logging
 import secrets
 from typing import Any
 
+from grandstream_home_api import GDSPhoneAPI, GNSNasAPI, resolve_device_features
 import voluptuous as vol
 
-from grandstream_home_api import GDSPhoneAPI, GNSNasAPI
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.data_entry_flow import AbortFlow
@@ -31,13 +31,11 @@ from .const import (
     CONF_USE_HTTPS,
     CONF_USERNAME,
     CONF_VERIFY_SSL,
-    DEFAULT_DEVICE_FEATURES,
     DEFAULT_HTTP_PORT,
     DEFAULT_HTTPS_PORT,
     DEFAULT_PORT,
     DEFAULT_USERNAME,
     DEFAULT_USERNAME_GNS,
-    DEVICE_FEATURES,
     DEVICE_TYPE_GDS,
     DEVICE_TYPE_GNS_NAS,
     DEVICE_TYPE_GSC,
@@ -923,7 +921,9 @@ class GrandstreamConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         """
         # Check if device supports RTSP
         if self._product_model:
-            features = DEVICE_FEATURES.get(self._product_model, DEFAULT_DEVICE_FEATURES)
+            features = resolve_device_features(
+                self._device_model or DEVICE_TYPE_GDS, self._product_model
+            )
             if not features.get("has_rtsp", True):
                 # Device doesn't support RTSP, skip configuration
                 return None, None
@@ -1040,7 +1040,9 @@ class GrandstreamConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         # Check if device supports RTSP
         has_rtsp = True  # Default to True
         if self._product_model:
-            features = DEVICE_FEATURES.get(self._product_model, DEFAULT_DEVICE_FEATURES)
+            features = resolve_device_features(
+                self._device_model or DEVICE_TYPE_GDS, self._product_model
+            )
             has_rtsp = features.get("has_rtsp", True)
 
         # Store auth info
@@ -1161,8 +1163,8 @@ class GrandstreamConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # Check if device model supports RTSP
             has_rtsp = True  # Default to True
             if self._product_model:
-                features = DEVICE_FEATURES.get(
-                    self._product_model, DEFAULT_DEVICE_FEATURES
+                features = resolve_device_features(
+                    self._device_model or DEVICE_TYPE_GDS, self._product_model
                 )
                 has_rtsp = features.get("has_rtsp", True)
 

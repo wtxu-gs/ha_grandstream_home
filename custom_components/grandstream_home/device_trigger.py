@@ -6,12 +6,27 @@ from collections.abc import Mapping
 import logging
 from typing import Any
 
+from grandstream_home_api import (
+    DI_ACTIVE_LEVEL,
+    NOTIFICATION_ALARM,
+    NOTIFICATION_BIZ,
+    as_int,
+    parse_di_report,
+    resolve_device_features,
+)
 import voluptuous as vol
 
 from homeassistant.components.device_automation import DEVICE_TRIGGER_BASE_SCHEMA
 from homeassistant.const import CONF_DEVICE_ID, CONF_DOMAIN, CONF_PLATFORM, CONF_TYPE
-from homeassistant.core import CALLBACK_TYPE, Context, Event, HomeAssistant
+from homeassistant.core import (
+    CALLBACK_TYPE,
+    Context,
+    Event,
+    HomeAssistant,
+    callback,
+)
 from homeassistant.helpers import entity_registry as er, selector
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.trigger import TriggerActionType, TriggerInfo
 from homeassistant.helpers.typing import ConfigType
 
@@ -30,19 +45,20 @@ from .automation_patterns import (
     AutomationTypeClassifier,
     EntityMatcher,
     IndexCalculator,
-    parse_di_report,
 )
 from .const import (
-    BIZ_EVENT_NAME,
-    DEFAULT_DEVICE_FEATURES,
-    DEVICE_FEATURES,
     DEVICE_TYPE_GDS,
     DEVICE_TYPE_GNS_NAS,
     DEVICE_TYPE_GSC,
-    DI_ACTIVE_LEVEL,
     DOMAIN,
+    SIGNAL_NOTIFICATION,
 )
-from .utils import DeviceMatcher, DeviceTypeResolver, extract_mac_from_name, get_config_entry_ids_compat
+from .utils import (
+    DeviceMatcher,
+    DeviceTypeResolver,
+    extract_mac_from_name,
+    get_config_entry_ids_compat,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -112,11 +128,7 @@ async def async_get_triggers(
 
     # Filter triggers based on product model features
     product_model = resolver.get_product_model(device_id)
-    if product_model:
-        features = DEVICE_FEATURES.get(product_model, DEFAULT_DEVICE_FEATURES)
-    else:
-        # Use default features for unknown models
-        features = DEFAULT_DEVICE_FEATURES
+    features = resolve_device_features(device_type, product_model)
 
     has_di_3 = features.get("has_di_3", False)
     has_qr_code_unlock = features.get("has_qr_code_unlock", False)
@@ -133,6 +145,8 @@ async def async_get_triggers(
     has_doorbell_key = features.get("has_doorbell_key", False)
     has_admin_key = features.get("has_admin_key", False)
     has_quick_key = features.get("has_quick_key", False)
+    has_sip_call = features.get("has_sip_call", False)
+    has_touch_pass = features.get("has_touch_pass", False)
 
     # Remove triggers not supported by device
     triggers_to_remove = []
@@ -194,6 +208,7 @@ async def async_get_triggers(
                 "door_opened_personal_password",
                 "door_opened_temp_password",
                 "door_opened_card_password",
+                "door_opened_pin",
                 "keypad_error",
             ]
         )
@@ -211,6 +226,12 @@ async def async_get_triggers(
 
     if not has_admin_auth_failure_alarm:
         triggers_to_remove.append("admin_auth_failure")
+
+    if not has_sip_call:
+        triggers_to_remove.append("door_opened_sip")
+
+    if not has_touch_pass:
+        triggers_to_remove.append("door_opened_touch_pass")
 
     for trigger in triggers_to_remove:
         if trigger in valid_triggers:
@@ -364,6 +385,15 @@ def _get_expected_entry_id(hass: HomeAssistant, device_id: str) -> str | None:
     device = DeviceMatcher(hass).get_device_by_id(device_id)
     entry_ids = get_config_entry_ids_compat(device)
     return entry_ids[0] if entry_ids else None
+
+
+def _notification_signal(hass: HomeAssistant, device_id: str) -> str:
+    """Return the signal carrying the notifications of the device's config entry."""
+    entry_id = _get_expected_entry_id(hass, device_id)
+    if entry_id is None:
+        _LOGGER.error("No config entry found for device: %s", device_id)
+        raise ValueError(f"No config entry found for device {device_id}")
+    return f"{SIGNAL_NOTIFICATION}_{entry_id}"
 
 
 def _validate_event_mac(
@@ -528,30 +558,30 @@ async def _attach_gds_event_trigger(
 
     # Get expected MAC for device filtering
     expected_mac = _get_expected_mac(hass, device_id)
+    signal = _notification_signal(hass, device_id)
 
-    async def handle_gds_alarm_event(event: Event) -> None:
-        """Handle GDS alarm events."""
+    @callback
+    def handle_gds_notification(kind: str, event_data: dict[str, Any]) -> None:
+        """Handle an access or alert notification reported by the device."""
         try:
-            # Validate event data
-            if not event.data:
-                _LOGGER.warning("Received empty event data: %s", event)
+            if kind != NOTIFICATION_ALARM:
                 return
 
             _LOGGER.debug(
                 "Processing event for trigger %s (device %s): %s",
                 trigger_type,
                 device_id,
-                event.data,
+                event_data,
             )
 
             # Validate MAC address
-            if not _validate_event_mac(event.data, expected_mac):
+            if not _validate_event_mac(event_data, expected_mac):
                 return
 
             # Get event type
-            event_type = event.data.get("type")
+            event_type = event_data.get("type")
             if not event_type:
-                _LOGGER.warning("Missing type in event data: %s", event.data)
+                _LOGGER.warning("Missing type in event data: %s", event_data)
                 return
 
             # Handle door access events
@@ -559,7 +589,7 @@ async def _attach_gds_event_trigger(
                 if event_type != "access":
                     return
 
-                event_access_type = _get_access_type_from_event(event.data, access_type)
+                event_access_type = _get_access_type_from_event(event_data, access_type)
                 if event_access_type is None:
                     return
 
@@ -582,9 +612,9 @@ async def _attach_gds_event_trigger(
                 if event_type == "access":
                     return
 
-                alert_type = event.data.get("alertType")
+                alert_type = event_data.get("alertType")
                 if not alert_type:
-                    _LOGGER.warning("Missing alertType in event data: %s", event.data)
+                    _LOGGER.warning("Missing alertType in event data: %s", event_data)
                     return
 
                 if alert_type != event_code:
@@ -598,7 +628,7 @@ async def _attach_gds_event_trigger(
 
             # Build and execute trigger data
             trigger_data = _build_gds_trigger_data(
-                device_id, trigger_type, event.data, is_door_access
+                device_id, trigger_type, event_data, is_door_access
             )
 
             _LOGGER.debug("Executing GDS trigger action with data: %s", trigger_data)
@@ -632,7 +662,7 @@ async def _attach_gds_event_trigger(
             event_code,
         )
 
-    return hass.bus.async_listen("grandstream_alarm", handle_gds_alarm_event)
+    return async_dispatcher_connect(hass, signal, handle_gds_notification)
 
 
 def _build_biz_trigger_data(
@@ -691,14 +721,6 @@ def _di_level_is_active(di_mode: int, level: int) -> bool:
     return level == DI_ACTIVE_LEVEL.get(di_mode)
 
 
-def _as_int(value: Any) -> int | None:
-    """Coerce a device reported field to int, returning None when unusable."""
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return None
-
-
 async def _attach_biz_event_trigger(
     hass: HomeAssistant,
     config: ConfigType,
@@ -712,54 +734,44 @@ async def _attach_biz_event_trigger(
     di_mode = AutomationTypeClassifier.get_biz_di_mode(trigger_type)
     wanted_state = config.get(CONF_DI_STATE, DI_STATE_ACTIVE)
 
-    # A biz report is attributed to the entry that owns its webhook, MAC is the
-    # fallback for payloads the device sends without that context
+    # Notifications are dispatched per config entry, the MAC narrows them down
+    # further when several devices share one entry
     expected_mac = _get_expected_mac(hass, device_id)
-    expected_entry_id = _get_expected_entry_id(hass, device_id)
+    signal = _notification_signal(hass, device_id)
 
-    async def handle_biz_event(event: Event) -> None:
-        """Handle biz events reported by the device."""
-        if not event.data:
-            _LOGGER.warning("Received empty event data: %s", event)
+    @callback
+    def handle_biz_notification(kind: str, event_data: dict[str, Any]) -> None:
+        """Handle a biz notification reported by the device."""
+        if kind != NOTIFICATION_BIZ:
             return
 
-        event_entry_id = event.data.get("config_entry_id")
-        if event_entry_id is not None:
-            if event_entry_id != expected_entry_id:
-                _LOGGER.debug(
-                    "Biz event from entry %s ignored by device %s (entry %s)",
-                    event_entry_id,
-                    device_id,
-                    expected_entry_id,
-                )
-                return
-        elif not _validate_event_mac(event.data, expected_mac):
+        if not _validate_event_mac(event_data, expected_mac):
             return
 
-        if event.data.get("bizType") != biz_type:
+        if event_data.get("bizType") != biz_type:
             return
 
         if key_filter is not None:
             key_field, key_value = key_filter
-            if str(event.data.get(key_field)) != key_value:
+            if str(event_data.get(key_field)) != key_value:
                 _LOGGER.debug(
                     "Biz key mismatch for trigger %s: expected %s=%s, got %s",
                     trigger_type,
                     key_field,
                     key_value,
-                    event.data.get(key_field),
+                    event_data.get(key_field),
                 )
                 return
 
         is_active: bool | None = None
         if di_mode is not None:
-            if _as_int(event.data.get("diMode")) != di_mode:
+            if as_int(event_data.get("diMode")) != di_mode:
                 return
 
-            di_report = parse_di_report(event.data)
+            di_report = parse_di_report(event_data)
             if di_report is None:
                 _LOGGER.warning(
-                    "Digital input event without usable diEventState: %s", event.data
+                    "Digital input event without usable diEventState: %s", event_data
                 )
                 return
 
@@ -769,7 +781,7 @@ async def _attach_biz_event_trigger(
             if wanted_state == DI_STATE_INACTIVE and is_active:
                 return
 
-        trigger_data = _build_biz_trigger_data(device_id, trigger_type, event.data)
+        trigger_data = _build_biz_trigger_data(device_id, trigger_type, event_data)
         if is_active is not None:
             trigger_data["trigger"]["active"] = is_active
 
@@ -788,7 +800,7 @@ async def _attach_biz_event_trigger(
         f", {key_filter[0]} {key_filter[1]}" if key_filter else "",
     )
 
-    return hass.bus.async_listen(BIZ_EVENT_NAME, handle_biz_event)
+    return async_dispatcher_connect(hass, signal, handle_biz_notification)
 
 
 async def _attach_sensor_trigger(

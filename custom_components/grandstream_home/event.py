@@ -1,8 +1,8 @@
-"""Event platform for Grandstream Home integration.
+"""Event platform for the Grandstream Home integration.
 
-Physical key presses reach Home Assistant as biz events. Each supported key is
-exposed as an EventEntity, using HA's standard event type for the chosen device
-class (ring for doorbell, press for buttons).
+Notifications are pushed by the device and delivered as dispatcher signals, so
+each kind of notification is aggregated into one event entity instead of one
+entity per possible event type.
 """
 
 from __future__ import annotations
@@ -10,111 +10,114 @@ from __future__ import annotations
 import logging
 from typing import Any
 
-from homeassistant.components.event import (
-    EventDeviceClass,
-    EventEntity,
+from typing_extensions import override
+
+from grandstream_home_api import (
+    ACCESS_TYPE_SLUGS,
+    ALERT_TYPE_SLUGS,
+    BIZ_TYPE_ADMIN_KEY,
+    BIZ_TYPE_DI_STATE,
+    BIZ_TYPE_DOORBELL,
+    BIZ_TYPE_QUICK_KEY,
+    DEVICE_TYPE_GSC,
+    DI_ACTIVE_LEVEL,
+    DI_INPUT_IDS,
+    DI_MODE_SLUGS,
+    EVENT_TYPE_ACCESS,
+    EVENT_TYPE_ALERT,
+    FIELD_ACCESS_TYPE,
+    FIELD_ALERT_TYPE,
+    FIELD_BIZ_TYPE,
+    FIELD_DI_INPUT_ID,
+    FIELD_DI_MODE,
+    FIELD_QUICK_KEY_ID,
+    NOTIFICATION_ALARM,
+    NOTIFICATION_BIZ,
+    QUICK_KEY_IDS,
+    as_int,
+    parse_di_level,
+    resolve_device_features,
 )
-from homeassistant.core import Event as HASSEvent, HomeAssistant, callback
+
+from homeassistant.components.event import EventEntity
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import GrandstreamConfigEntry
-from .const import (
-    BIZ_EVENT_NAME,
-    DEFAULT_DEVICE_FEATURES,
-    DEVICE_FEATURES,
-    DEVICE_TYPE_GDS,
-    DEVICE_TYPE_GSC,
-    DOMAIN,
-)
-from .coordinator import GrandstreamCoordinator
-from .device import GrandstreamDevice
-from .receiver import BIZ_TYPE_ADMIN_KEY, BIZ_TYPE_DOORBELL, BIZ_TYPE_QUICK_KEY
+from .const import DEVICE_TYPE_GDS, DOMAIN, SIGNAL_NOTIFICATION
 
 _LOGGER = logging.getLogger(__name__)
 
-# Doorbell event type kept as a literal for compatibility with HA releases
-# predating the DoorbellEventType enum (whose RING value is also "ring").
-EVENT_TYPE_RING = "ring"
-EVENT_TYPE_PRESS = "press"
+EVENT_DOOR_ACCESS = "door_access"
+EVENT_ALARM = "alarm"
+EVENT_KEY_PRESS = "key_press"
+EVENT_DIGITAL_INPUT = "digital_input"
+
+# The doorbell button of a GDS and the call key of a GSC share the same
+# business event type, only the device type tells them apart.
+EVENT_TYPE_DOORBELL = "doorbell"
+EVENT_TYPE_CALL_KEY = "call_key"
+EVENT_TYPE_ADMIN_KEY = "admin_key"
+
+DI_STATE_ACTIVE = "active"
+DI_STATE_INACTIVE = "inactive"
+
+# The library maps the wiring mode to its slug, this is the other way around
+_DI_MODE_SLUGS_BY_MODE: dict[int, str] = {mode: slug for slug, mode in DI_MODE_SLUGS.items()}
+
+# Capability flag -> event types the flag controls
+_ACCESS_CAPABILITIES: dict[str, frozenset[str]] = {
+    "has_qr_code_unlock": frozenset({"qrcode", "guest_qrcode"}),
+    "has_bluetooth": frozenset({"ble"}),
+    "has_nfc": frozenset({"nfc"}),
+    "has_rfid": frozenset({"rfid"}),
+    "has_password_unlock": frozenset(
+        {
+            "common_password",
+            "personal_password",
+            "temp_password",
+            "card_password",
+            "pin",
+        }
+    ),
+    "has_face_recognition": frozenset(
+        {"face", "password_face", "card_face", "face_password", "face_card"}
+    ),
+    "has_sip_call": frozenset({"sip"}),
+    "has_touch_pass": frozenset({"touch_pass"}),
+}
+
+_ALARM_CAPABILITIES: dict[str, frozenset[str]] = {
+    "has_duress_alarm": frozenset({"hostage"}),
+    "has_anti_tamper": frozenset({"tamper"}),
+    "has_person_stay_alarm": frozenset({"personnel_intrusion"}),
+    "has_security_mode": frozenset({"safe_room_alarm"}),
+    "has_password_unlock": frozenset({"keypad_error"}),
+    "has_rfid": frozenset({"unauthorized_rfid"}),
+    "has_admin_auth_failure_alarm": frozenset({"admin_auth_failure"}),
+    "has_power_alarm": frozenset({"power_insufficient"}),
+}
+
+_KEY_CAPABILITIES: dict[str, frozenset[str]] = {
+    "has_doorbell_key": frozenset({EVENT_TYPE_DOORBELL}),
+    "has_call_key": frozenset({EVENT_TYPE_CALL_KEY}),
+    "has_admin_key": frozenset({EVENT_TYPE_ADMIN_KEY}),
+    "has_quick_key": frozenset({f"quick_key_{key_id}" for key_id in QUICK_KEY_IDS}),
+}
 
 
-class GrandstreamKeyEventEntity(
-    CoordinatorEntity[GrandstreamCoordinator], EventEntity
-):
-    """A physical key press reported through biz events."""
-
-    _attr_has_entity_name = True
-
-    def __init__(
-        self,
-        coordinator: GrandstreamCoordinator,
-        device: GrandstreamDevice,
-        key: str,
-        translation_key: str,
-        biz_type: str,
-        device_class: EventDeviceClass,
-        event_type: str,
-        key_filter: tuple[str, str] | None = None,
-        translation_placeholders: dict[str, str] | None = None,
-    ) -> None:
-        """Initialize the key press entity.
-
-        Args:
-            coordinator: Data update coordinator, provides availability.
-            device: Grandstream device the key belongs to.
-            key: Suffix making the unique id stable across renames.
-            translation_key: i18n key under entity.event in strings.json.
-            biz_type: bizType value this entity listens for.
-            device_class: DOORBELL for ring keys, BUTTON for the other keys.
-            event_type: Event type reported on each press; the doorbell device
-                class requires the "ring" event type.
-            key_filter: Additional (detailMap field, value) to match.
-            translation_placeholders: Placeholders used by the entity name.
-
-        """
-        super().__init__(coordinator)
-        self._entry_id = coordinator.entry_id
-        self._biz_type = biz_type
-        self._key_filter = key_filter
-        self._event_type = event_type
-        self._attr_unique_id = f"{device.unique_id}_{key}"
-        self._attr_device_info = device.device_info
-        self._attr_translation_key = translation_key
-        self._attr_device_class = device_class
-        self._attr_event_types = [event_type]
-        if translation_placeholders is not None:
-            self._attr_translation_placeholders = translation_placeholders
-
-    async def async_added_to_hass(self) -> None:
-        """Subscribe to biz events once the entity is added."""
-        await super().async_added_to_hass()
-        self.async_on_remove(
-            self.hass.bus.async_listen(BIZ_EVENT_NAME, self._handle_biz_event)
-        )
-
-    @callback
-    def _handle_biz_event(self, event: HASSEvent) -> None:
-        """Fire the entity event when the matching key is reported."""
-        data: dict[str, Any] = event.data or {}
-
-        # The biz event carries the entry that owns the receiving webhook
-        if data.get("config_entry_id") != self._entry_id:
-            return
-
-        if data.get("bizType") != self._biz_type:
-            return
-
-        if self._key_filter is not None:
-            field, value = self._key_filter
-            if str(data.get(field)) != value:
-                return
-
-        self._trigger_event(
-            self._event_type,
-            {"timestamp": data.get("timestamp"), "datetime": data.get("datetime")},
-        )
-        self.async_write_ha_state()
+def _filter_event_types(
+    event_types: set[str],
+    capabilities: dict[str, frozenset[str]],
+    features: dict[str, Any],
+) -> set[str]:
+    """Remove the event types the device does not support."""
+    for flag, gated_types in capabilities.items():
+        if not features.get(flag, False):
+            event_types -= gated_types
+    return event_types
 
 
 async def async_setup_entry(
@@ -122,82 +125,313 @@ async def async_setup_entry(
     config_entry: GrandstreamConfigEntry,
     async_add_entities: AddConfigEntryEntitiesCallback,
 ) -> None:
-    """Set up key press event entities from a config entry."""
+    """Set up the Grandstream event entities from a config entry."""
     device_data = hass.data[DOMAIN][config_entry.entry_id]
-    device: GrandstreamDevice | None = device_data.get("device")
-    coordinator: GrandstreamCoordinator | None = device_data.get("coordinator")
+    device = device_data.get("device")
     device_type: str = device_data.get("device_type", "")
+    # GSC cameras are configured as GDS, their original family is the device model
+    device_model: str = device_data.get("device_model") or device_type
     product_model: str | None = device_data.get("product_model")
 
-    # GNS devices have no keys, GDS door stations and GSC cameras report presses
-    is_gds = DEVICE_TYPE_GDS.lower() in device_type.lower()
-    is_gsc = DEVICE_TYPE_GSC.lower() in device_type.lower()
-    if not (is_gds or is_gsc):
+    # GNS devices report no events of their own
+    if DEVICE_TYPE_GDS.lower() not in device_type.lower():
         _LOGGER.debug("Skipping event entity setup for device type: %s", device_type)
         return
 
-    if not device or not coordinator:
-        _LOGGER.warning("Missing device or coordinator, skipping event entity setup")
+    if not device:
+        _LOGGER.warning("Missing device, skipping event entity setup")
         return
 
-    features = DEVICE_FEATURES.get(product_model or "", DEFAULT_DEVICE_FEATURES)
+    features = resolve_device_features(device_model, product_model)
+    candidates: list[GrandstreamEventEntity] = [
+        GrandstreamDoorAccessEvent(
+            config_entry.entry_id, device.device_info, device.unique_id, features
+        ),
+        GrandstreamAlarmEvent(
+            config_entry.entry_id, device.device_info, device.unique_id, features
+        ),
+        GrandstreamKeyPressEvent(
+            config_entry.entry_id,
+            device.device_info,
+            device.unique_id,
+            features,
+            device_model,
+        ),
+        GrandstreamDigitalInputEvent(
+            config_entry.entry_id, device.device_info, device.unique_id, features
+        ),
+    ]
+    # A model without any of the reported keys has nothing left to offer
+    async_add_entities([entity for entity in candidates if entity.event_types])
 
-    entities: list[GrandstreamKeyEventEntity] = []
 
-    if features.get("has_doorbell_key"):
-        entities.append(
-            GrandstreamKeyEventEntity(
-                coordinator=coordinator,
-                device=device,
-                key="doorbell",
-                translation_key="doorbell",
-                biz_type=BIZ_TYPE_DOORBELL,
-                device_class=EventDeviceClass.DOORBELL,
-                event_type=EVENT_TYPE_RING,
+class GrandstreamEventEntity(EventEntity):
+    """Base class for the Grandstream event entities.
+
+    The events are pushed by the device, so the availability of an event entity
+    must not depend on the status polling of the coordinator.
+    """
+
+    _attr_has_entity_name = True
+    _attr_should_poll = False
+
+    def __init__(
+        self,
+        entry_id: str,
+        device_info: DeviceInfo,
+        unique_id: str,
+        translation_key: str,
+        event_types: list[str],
+        notification_kind: str,
+    ) -> None:
+        """Initialize the event entity."""
+        self._attr_device_info = device_info
+        self._attr_unique_id = f"{unique_id}_{translation_key}"
+        self._attr_translation_key = translation_key
+        self._attr_event_types = event_types
+        self._notification_kind = notification_kind
+        self._signal = f"{SIGNAL_NOTIFICATION}_{entry_id}"
+
+    @override
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to the device notifications."""
+        await super().async_added_to_hass()
+        self.async_on_remove(
+            async_dispatcher_connect(
+                self.hass, self._signal, self._async_handle_notification
             )
         )
 
-    # GSC356X call button, reported as bizType 1 like the GDS doorbell key
-    if is_gsc:
-        entities.append(
-            GrandstreamKeyEventEntity(
-                coordinator=coordinator,
-                device=device,
-                key="call_key",
-                translation_key="call_key",
-                biz_type=BIZ_TYPE_DOORBELL,
-                device_class=EventDeviceClass.DOORBELL,
-                event_type=EVENT_TYPE_RING,
+    @callback
+    def _async_handle_notification(self, kind: str, data: dict[str, Any]) -> None:
+        """Turn a device notification into an event entity state."""
+        if kind != self._notification_kind:
+            return
+
+        notification = self._parse_notification(data)
+        if notification is None:
+            return
+
+        event_type, attributes = notification
+        if event_type not in self.event_types:
+            return
+
+        self._trigger_event(event_type, attributes)
+        self.async_write_ha_state()
+
+    def _parse_notification(
+        self, data: dict[str, Any]
+    ) -> tuple[str, dict[str, Any]] | None:
+        """Return the event type and attributes of a device notification."""
+        raise NotImplementedError
+
+
+class GrandstreamDoorAccessEvent(GrandstreamEventEntity):
+    """Event entity for the door access notifications of a device."""
+
+    def __init__(
+        self,
+        entry_id: str,
+        device_info: DeviceInfo,
+        unique_id: str,
+        features: dict[str, Any],
+    ) -> None:
+        """Initialize the door access event entity."""
+        event_types = sorted(
+            _filter_event_types(
+                set(ACCESS_TYPE_SLUGS.values()), _ACCESS_CAPABILITIES, features
             )
         )
-
-    if features.get("has_admin_key"):
-        entities.append(
-            GrandstreamKeyEventEntity(
-                coordinator=coordinator,
-                device=device,
-                key="admin_key",
-                translation_key="admin_key",
-                biz_type=BIZ_TYPE_ADMIN_KEY,
-                device_class=EventDeviceClass.BUTTON,
-                event_type=EVENT_TYPE_PRESS,
-            )
+        super().__init__(
+            entry_id,
+            device_info,
+            unique_id,
+            EVENT_DOOR_ACCESS,
+            event_types,
+            NOTIFICATION_ALARM,
         )
 
-    if features.get("has_quick_key"):
-        entities.extend(
-            GrandstreamKeyEventEntity(
-                coordinator=coordinator,
-                device=device,
-                key=f"quick_key_{key_id}",
-                translation_key="quick_key",
-                biz_type=BIZ_TYPE_QUICK_KEY,
-                device_class=EventDeviceClass.BUTTON,
-                event_type=EVENT_TYPE_PRESS,
-                key_filter=("quickKeyId", str(key_id)),
-                translation_placeholders={"index": str(key_id)},
+    @override
+    def _parse_notification(
+        self, data: dict[str, Any]
+    ) -> tuple[str, dict[str, Any]] | None:
+        """Return the access method and the user of an access notification."""
+        if data.get("type") != EVENT_TYPE_ACCESS:
+            return None
+
+        event_type = ACCESS_TYPE_SLUGS.get(str(data.get(FIELD_ACCESS_TYPE)))
+        if event_type is None:
+            return None
+
+        attributes: dict[str, Any] = {}
+        if (user_name := data.get("accessUserName")) is not None:
+            attributes["access_user_name"] = user_name
+        if (user_id := data.get("accessUserId")) is not None:
+            attributes["access_user_id"] = user_id
+        return event_type, attributes
+
+
+class GrandstreamAlarmEvent(GrandstreamEventEntity):
+    """Event entity for the alarm notifications of a device."""
+
+    def __init__(
+        self,
+        entry_id: str,
+        device_info: DeviceInfo,
+        unique_id: str,
+        features: dict[str, Any],
+    ) -> None:
+        """Initialize the alarm event entity."""
+        event_types = sorted(
+            _filter_event_types(
+                set(ALERT_TYPE_SLUGS.values()), _ALARM_CAPABILITIES, features
             )
-            for key_id in (1, 2, 3, 4)
+        )
+        super().__init__(
+            entry_id,
+            device_info,
+            unique_id,
+            EVENT_ALARM,
+            event_types,
+            NOTIFICATION_ALARM,
         )
 
-    async_add_entities(entities)
+    @override
+    def _parse_notification(
+        self, data: dict[str, Any]
+    ) -> tuple[str, dict[str, Any]] | None:
+        """Return the alarm type and the message of an alarm notification."""
+        if data.get("type") != EVENT_TYPE_ALERT:
+            return None
+
+        event_type = ALERT_TYPE_SLUGS.get(str(data.get(FIELD_ALERT_TYPE)))
+        if event_type is None:
+            return None
+
+        attributes: dict[str, Any] = {}
+        if (message := data.get("info")) is not None:
+            attributes["message"] = message
+        return event_type, attributes
+
+
+class GrandstreamKeyPressEvent(GrandstreamEventEntity):
+    """Event entity for the key presses of a device."""
+
+    def __init__(
+        self,
+        entry_id: str,
+        device_info: DeviceInfo,
+        unique_id: str,
+        features: dict[str, Any],
+        device_type: str,
+    ) -> None:
+        """Initialize the key press event entity."""
+        event_types = sorted(
+            _filter_event_types(
+                {
+                    EVENT_TYPE_DOORBELL,
+                    EVENT_TYPE_CALL_KEY,
+                    EVENT_TYPE_ADMIN_KEY,
+                    *(f"quick_key_{key_id}" for key_id in QUICK_KEY_IDS),
+                },
+                _KEY_CAPABILITIES,
+                features,
+            )
+        )
+        self._doorbell_event_type = (
+            EVENT_TYPE_CALL_KEY
+            if DEVICE_TYPE_GSC.lower() in device_type.lower()
+            else EVENT_TYPE_DOORBELL
+        )
+        super().__init__(
+            entry_id,
+            device_info,
+            unique_id,
+            EVENT_KEY_PRESS,
+            event_types,
+            NOTIFICATION_BIZ,
+        )
+
+    @override
+    def _parse_notification(
+        self, data: dict[str, Any]
+    ) -> tuple[str, dict[str, Any]] | None:
+        """Return the pressed key of a key press notification."""
+        biz_type = str(data.get(FIELD_BIZ_TYPE))
+
+        if biz_type == BIZ_TYPE_DOORBELL:
+            return self._doorbell_event_type, {}
+
+        if biz_type == BIZ_TYPE_ADMIN_KEY:
+            return EVENT_TYPE_ADMIN_KEY, {}
+
+        if biz_type == BIZ_TYPE_QUICK_KEY:
+            key_id = data.get(FIELD_QUICK_KEY_ID)
+            if key_id is None:
+                return None
+            return f"quick_key_{key_id}", {"quick_key_id": str(key_id)}
+
+        return None
+
+
+class GrandstreamDigitalInputEvent(GrandstreamEventEntity):
+    """Event entity for the digital inputs of a device."""
+
+    def __init__(
+        self,
+        entry_id: str,
+        device_info: DeviceInfo,
+        unique_id: str,
+        features: dict[str, Any],
+    ) -> None:
+        """Initialize the digital input event entity."""
+        ports = [port for port in DI_INPUT_IDS if port != 3 or features.get("has_di_3")]
+        event_types = [
+            f"di_{port}_{mode}_{state}"
+            for port in ports
+            for mode in DI_MODE_SLUGS
+            for state in (DI_STATE_ACTIVE, DI_STATE_INACTIVE)
+        ]
+        super().__init__(
+            entry_id,
+            device_info,
+            unique_id,
+            EVENT_DIGITAL_INPUT,
+            event_types,
+            NOTIFICATION_BIZ,
+        )
+
+    @override
+    def _parse_notification(
+        self, data: dict[str, Any]
+    ) -> tuple[str, dict[str, Any]] | None:
+        """Return the input and its state of a digital input notification."""
+        if str(data.get(FIELD_BIZ_TYPE)) != BIZ_TYPE_DI_STATE:
+            return None
+
+        mode = as_int(data.get(FIELD_DI_MODE))
+        if mode is None:
+            return None
+
+        mode_slug = _DI_MODE_SLUGS_BY_MODE.get(mode)
+        if mode_slug is None:
+            return None
+
+        level = parse_di_level(data)
+        if level is None:
+            return None
+
+        active_level = DI_ACTIVE_LEVEL.get(mode)
+        if active_level is None:
+            return None
+
+        port = data.get(FIELD_DI_INPUT_ID)
+        if port is None:
+            return None
+
+        active = level == active_level
+        state = DI_STATE_ACTIVE if active else DI_STATE_INACTIVE
+        return (
+            f"di_{port}_{mode_slug}_{state}",
+            {"port": str(port), "mode": mode_slug, "active": active},
+        )

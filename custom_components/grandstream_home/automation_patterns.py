@@ -2,20 +2,19 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 import logging
 import re
 from typing import Any
 
-from homeassistant.helpers import entity_registry as er
-
-from .const import (
+from grandstream_home_api import (
     DI_MODE_ALARM,
-    DI_MODE_DOORBELL_CALL,
     DI_MODE_DOOR_STATE,
+    DI_MODE_DOORBELL_CALL,
     DI_MODE_OPEN_SIGNAL,
-    DI_TRIGGER_MODE_NORMALLY_CLOSED,
+    parse_di_report,
 )
+
+from homeassistant.helpers import entity_registry as er
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,7 +31,6 @@ GNS_TRIGGER_TYPES = {
     "pool_abnormal": "Storage Pool Status Abnormal",
 }
 
-GNS_CONDITION_TYPES = GNS_TRIGGER_TYPES
 
 # Biz event triggers: the device reports {"type": "biz", "bizType": N, "detailMap": {...}}
 # Key naming follows the product documentation: GDS3725/26/27/30/32 expose a doorbell
@@ -124,37 +122,6 @@ BIZ_DI_MODE_MAPPING = {
 BIZ_TRIGGERS = set(BIZ_TYPE_MAPPING)
 
 
-def parse_di_report(fields: Mapping[str, Any]) -> tuple[int, int] | None:
-    """Parse a digital input report into (trigger mode, logical level).
-
-    A normally closed port (diTriggerMode 1) reports level 1 while idle, so its
-    raw diEventState is flipped. Returns None when diEventState is unusable.
-
-    Args:
-        fields: detailMap fields, either nested or exposed at the top level
-
-    Returns:
-        tuple[int, int] | None: (diTriggerMode, logical level) or None
-
-    """
-    try:
-        level = int(fields["diEventState"])
-    except (KeyError, TypeError, ValueError):
-        return None
-
-    try:
-        trigger_mode = int(fields.get("diTriggerMode") or 0)
-    except (TypeError, ValueError):
-        # An unparsable wiring setting must not mask the reported level
-        trigger_mode = DI_TRIGGER_MODE_NORMALLY_OPEN
-
-    # TEMP: inversion disabled for testing
-    # if trigger_mode == DI_TRIGGER_MODE_NORMALLY_CLOSED:
-    #     level = 1 - level
-
-    return trigger_mode, level
-
-
 # GDS device types (shared with GSC, but some are GDS-only)
 GDS_TRIGGER_TYPES = {
     "personnel_intrusion": "Intrusion/Loitering Alarm",
@@ -227,7 +194,6 @@ GSC_TRIGGER_TYPES = {
     **GSC_BIZ_TRIGGER_TYPES,
 }
 
-GDS_CONDITION_TYPES: dict[str, str] = {}
 
 # Legacy alarm-event DI triggers kept for backward compatibility but hidden from UI
 HIDDEN_TRIGGER_TYPES = {"di_1", "di_2", "di_3"}
@@ -241,7 +207,6 @@ TRIGGER_TYPES = {
     "di_2": "Digital Input Alarm 2",
     "di_3": "Digital Input Alarm 3",
 }
-CONDITION_TYPES = {**GNS_CONDITION_TYPES, **GDS_CONDITION_TYPES}
 
 # GDS event code mapping
 GDS_EVENT_MAPPING = {
@@ -312,7 +277,6 @@ THRESHOLD_TYPES = {
 # Status-based types
 STATUS_TRIGGER_TYPES = {"fan_abnormal", "disk_abnormal", "pool_abnormal"}
 
-STATUS_CONDITION_TYPES = STATUS_TRIGGER_TYPES
 
 # Default values for different types
 DEFAULT_THRESHOLDS = {
@@ -323,8 +287,6 @@ DEFAULT_THRESHOLDS = {
     "disk_temperature_above": 50,
     "pool_usage_above": 90,
 }
-
-DEFAULT_CONDITION_THRESHOLDS = DEFAULT_THRESHOLDS
 
 
 class PatternMatcher:
@@ -1033,11 +995,6 @@ class AutomationTypeClassifier:
         return trigger_type in STATUS_TRIGGER_TYPES
 
     @classmethod
-    def is_status_condition(cls, condition_type: str) -> bool:
-        """Check if condition is status-based."""
-        return condition_type in STATUS_CONDITION_TYPES
-
-    @classmethod
     def get_gds_event_code(cls, trigger_type: str) -> str | None:
         """Get GDS event code for trigger type."""
         return GDS_EVENT_MAPPING.get(trigger_type)
@@ -1199,8 +1156,6 @@ __all__ = [
     "BIZ_KEY_ID_MAPPING",
     "BIZ_TRIGGERS",
     "BIZ_TYPE_MAPPING",
-    "CONDITION_TYPES",
-    "DEFAULT_CONDITION_THRESHOLDS",
     "DEFAULT_THRESHOLDS",
     "DI_STATE_ACTIVE",
     "DI_STATE_ANY",
@@ -1209,17 +1164,14 @@ __all__ = [
     "DOOR_ACCESS_TRIGGERS",
     "DOOR_ACCESS_TYPE_MAPPING",
     "GDS_BIZ_TRIGGER_TYPES",
-    "GDS_CONDITION_TYPES",
     "GDS_EVENT_MAPPING",
     "GDS_EVENT_TRIGGERS",
     "GDS_ONLY_TRIGGER_TYPES",
     "GDS_TRIGGER_TYPES",
     "GSC_BIZ_TRIGGER_TYPES",
     "GSC_TRIGGER_TYPES",
-    "GNS_CONDITION_TYPES",
     "GNS_TRIGGER_TYPES",
     "HIDDEN_TRIGGER_TYPES",
-    "STATUS_CONDITION_TYPES",
     "STATUS_TRIGGER_TYPES",
     "THRESHOLD_TYPES",
     "TRIGGER_TYPES",

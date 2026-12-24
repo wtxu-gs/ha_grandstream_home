@@ -458,7 +458,9 @@ async def async_setup_entry(
 
         # Add SIP account sensors (only if accounts exist)
         # Track by account ID instead of index
-        sip_accounts = coordinator.data.get("sip_accounts", [])
+        sip_accounts = (
+            coordinator.data.get("sip_accounts", []) if coordinator.supports_sip else []
+        )
         for account in sip_accounts:
             if isinstance(account, dict):
                 account_id = account.get("id", "")
@@ -475,6 +477,8 @@ async def async_setup_entry(
         @callback
         def _async_add_sip_sensors() -> None:
             """Add new SIP account sensors when accounts are added."""
+            if not coordinator.supports_sip:
+                return
             sip_accounts = coordinator.data.get("sip_accounts", [])
             new_entities: list[GrandstreamSipAccountSensor] = []
 

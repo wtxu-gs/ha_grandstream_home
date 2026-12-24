@@ -14,6 +14,7 @@ import time
 from typing import Any
 
 import aiohttp
+from grandstream_home_api import resolve_device_features
 from haffmpeg.tools import IMAGE_JPEG, ImageFrame
 from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 import requests
@@ -24,9 +25,7 @@ from homeassistant.components.ffmpeg import (
     CONF_INPUT,
     get_ffmpeg_manager,
 )
-from homeassistant.components.ffmpeg.camera import (  # pylint: disable=hass-component-root-import
-    FFmpegCamera,
-)
+from homeassistant.components.ffmpeg.camera import FFmpegCamera  # pylint: disable=hass-component-root-import
 from homeassistant.const import CONF_NAME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
@@ -40,8 +39,6 @@ from .const import (
     CONF_RTSP_PASSWORD,
     CONF_RTSP_USERNAME,
     CONF_VERIFY_SSL,
-    DEFAULT_DEVICE_FEATURES,
-    DEVICE_FEATURES,
     DEVICE_TYPE_GDS,
     DOMAIN,
 )
@@ -230,18 +227,15 @@ async def async_setup_entry(
 
     # Get product model to check RTSP capability
     product_model = entry.data.get(CONF_PRODUCT_MODEL)
-    if product_model:
-        features = DEVICE_FEATURES.get(product_model, DEFAULT_DEVICE_FEATURES)
-        has_rtsp = features.get("has_rtsp", True)
-        if not has_rtsp:
-            _LOGGER.info(
-                "Product model %s does not support RTSP, skipping camera setup",
-                product_model,
-            )
-            return
-
     # Get original device model (GDS or GSC)
     device_model = entry.data.get(CONF_DEVICE_MODEL, DEVICE_TYPE_GDS)
+    features = resolve_device_features(device_model, product_model)
+    if not features.get("has_rtsp", True):
+        _LOGGER.info(
+            "Product model %s does not support RTSP, skipping camera setup",
+            product_model or "unknown",
+        )
+        return
 
     # Check if RTSP is enabled
     rtsp_enabled = entry.data.get(CONF_RTSP_ENABLE, False)

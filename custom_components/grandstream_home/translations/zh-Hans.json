@@ -206,17 +206,110 @@
             }
         },
         "event": {
-            "admin_key": {
-                "name": "管理键"
+            "door_access": {
+                "name": "门禁事件",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "ble": "蓝牙开门",
+                            "card_face": "卡片+人脸识别开门",
+                            "card_password": "卡+密码开门",
+                            "common_password": "统一密码开门",
+                            "face": "人脸识别开门",
+                            "face_card": "人脸识别+卡片开门",
+                            "face_password": "人脸识别+密码开门",
+                            "forced": "强制开门",
+                            "guest_qrcode": "访客二维码开门",
+                            "http": "HTTP开门",
+                            "indoor_unit": "室内机本地开门",
+                            "indoor_unit_remote": "室内机远程开门",
+                            "nfc": "NFC开门",
+                            "password_face": "密码+人脸识别开门",
+                            "personal_password": "个人密码开门",
+                            "pin": "PIN码开门",
+                            "qrcode": "二维码开门",
+                            "remote": "远程开门",
+                            "rfid": "刷卡开门",
+                            "sip": "SIP呼叫开门",
+                            "temp_password": "临时密码开门",
+                            "third_party": "第三方开门",
+                            "touch_pass": "Touch Pass开门"
+                        }
+                    }
+                }
             },
-            "call_key": {
-                "name": "呼叫键"
+            "alarm": {
+                "name": "告警事件",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "abnormal_sound": "异常声音报警",
+                            "admin_auth_failure": "后台管理员连续认证失败报警",
+                            "door_close_timeout": "关门超时报警",
+                            "high_temperature": "高温报警",
+                            "hostage": "胁迫报警",
+                            "keypad_error": "键盘多次输入错误报警",
+                            "non_scheduled_access": "超出时间表访问报警",
+                            "personnel_intrusion": "人员逗留/闯入报警",
+                            "power_insufficient": "供电不足报警",
+                            "remote_unlock_wrong_password": "远程开门密码错误报警",
+                            "safe_room_alarm": "安全室报警",
+                            "sd_card_formatted": "SD卡被格式化",
+                            "sd_card_unavailable": "SD卡无法使用",
+                            "tamper": "防拆报警",
+                            "unauthorized_rfid": "非授权RFID卡/二维码访问报警"
+                        }
+                    }
+                }
             },
-            "doorbell": {
-                "name": "门铃键"
+            "key_press": {
+                "name": "按键事件",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "admin_key": "按下管理键",
+                            "call_key": "按下呼叫键",
+                            "doorbell": "按下门铃键",
+                            "quick_key_1": "按下快捷键 1",
+                            "quick_key_2": "按下快捷键 2",
+                            "quick_key_3": "按下快捷键 3",
+                            "quick_key_4": "按下快捷键 4"
+                        }
+                    }
+                }
             },
-            "quick_key": {
-                "name": "快捷键{index}"
+            "digital_input": {
+                "name": "数字输入",
+                "state_attributes": {
+                    "event_type": {
+                        "state": {
+                            "di_1_alarm_active": "数字输入1告警触发",
+                            "di_1_alarm_inactive": "数字输入1告警解除",
+                            "di_1_door_sensor_active": "数字输入1门磁触发",
+                            "di_1_door_sensor_inactive": "数字输入1门磁解除",
+                            "di_1_doorbell_active": "数字输入1门铃呼叫触发",
+                            "di_1_doorbell_inactive": "数字输入1门铃呼叫解除",
+                            "di_1_open_signal_active": "数字输入1开门信号触发",
+                            "di_1_open_signal_inactive": "数字输入1开门信号解除",
+                            "di_2_alarm_active": "数字输入2告警触发",
+                            "di_2_alarm_inactive": "数字输入2告警解除",
+                            "di_2_door_sensor_active": "数字输入2门磁触发",
+                            "di_2_door_sensor_inactive": "数字输入2门磁解除",
+                            "di_2_doorbell_active": "数字输入2门铃呼叫触发",
+                            "di_2_doorbell_inactive": "数字输入2门铃呼叫解除",
+                            "di_2_open_signal_active": "数字输入2开门信号触发",
+                            "di_2_open_signal_inactive": "数字输入2开门信号解除",
+                            "di_3_alarm_active": "数字输入3告警触发",
+                            "di_3_alarm_inactive": "数字输入3告警解除",
+                            "di_3_door_sensor_active": "数字输入3门磁触发",
+                            "di_3_door_sensor_inactive": "数字输入3门磁解除",
+                            "di_3_doorbell_active": "数字输入3门铃呼叫触发",
+                            "di_3_doorbell_inactive": "数字输入3门铃呼叫解除",
+                            "di_3_open_signal_active": "数字输入3开门信号触发",
+                            "di_3_open_signal_inactive": "数字输入3开门信号解除"
+                        }
+                    }
+                }
             }
         },
         "button": {

@@ -2,21 +2,28 @@
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-import json
 import logging
 from typing import Any
+
+from grandstream_home_api import (
+    DI_TRIGGER_MODE_NORMALLY_OPEN,
+    fetch_sip_accounts,
+    process_push_data,
+    process_status,
+    resolve_device_features,
+)
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
 from .const import (
+    CONF_DEVICE_MODEL,
+    CONF_PRODUCT_MODEL,
     COORDINATOR_ERROR_THRESHOLD,
     COORDINATOR_UPDATE_INTERVAL,
     DEVICE_TYPE_GNS_NAS,
-    DI_TRIGGER_MODE_NORMALLY_OPEN,
     DOMAIN,
-    SIP_STATUS_MAP,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -64,6 +71,12 @@ class GrandstreamCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.entry_id = entry.entry_id
         self._error_count = 0
         self._max_errors = COORDINATOR_ERROR_THRESHOLD
+        # Some door stations have no SIP accounts at all, polling them is wasted
+        features = resolve_device_features(
+            entry.data.get(CONF_DEVICE_MODEL, device_type),
+            entry.data.get(CONF_PRODUCT_MODEL),
+        )
+        self.supports_sip = bool(features.get("has_sip_call", True))
         # Digital input states only arrive through biz events, so they are kept
         # outside of data, which polling replaces on every update
         self.di_states: dict[str, GrandstreamDIState] = {}
@@ -84,44 +97,6 @@ class GrandstreamCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             trigger_mode=trigger_mode,
         )
         self.async_update_listeners()
-
-    def _process_status(self, status_data: str | dict) -> str:
-        """Process status data and ensure it doesn't exceed maximum length.
-
-        Args:
-            status_data: Raw status data (string or dict)
-
-        Returns:
-            str: Processed status string
-
-        """
-        if not status_data:
-            return "unknown"
-
-        # If it's a dict, extract status field
-        if isinstance(status_data, dict):
-            status_data = status_data.get("status", str(status_data))
-
-        # If it's a JSON string, try to parse it
-        if isinstance(status_data, str) and status_data.startswith("{"):
-            try:
-                status_dict = json.loads(status_data)
-                status_data = status_dict.get("status", status_data)
-            except json.JSONDecodeError:
-                pass
-
-        # Convert to string and normalize
-        status_str = str(status_data).lower().strip()
-
-        # If status string is too long, truncate it
-        if len(status_str) > 250:
-            _LOGGER.warning(
-                "Status string too long (%d characters), will be truncated",
-                len(status_str),
-            )
-            return status_str[:250] + "..."
-
-        return status_str
 
     def _get_api(self):
         """Get API instance from runtime_data or hass.data.
@@ -166,64 +141,6 @@ class GrandstreamCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             return {error_type: "unavailable"}
         return {error_type: "unknown"}
 
-    def _build_sip_account_dict(self, account: dict[str, Any]) -> dict[str, Any]:
-        """Build SIP account dictionary with status mapping.
-
-        Args:
-            account: Raw account data
-
-        Returns:
-            Processed account dictionary
-
-        """
-        account_id = account.get("id", "")
-        sip_id = account.get("sip_id", "")
-        name = account.get("name", "")
-        reg_status = account.get("reg", -1)
-        status_text = SIP_STATUS_MAP.get(reg_status, f"Unknown ({reg_status})")
-
-        return {
-            "id": account_id,
-            "sip_id": sip_id,
-            "name": name,
-            "reg": reg_status,
-            "status": status_text,
-        }
-
-    def _process_push_data(self, data: dict[str, Any] | str) -> dict[str, Any]:
-        """Process push data into standardized format.
-
-        Args:
-            data: Raw push data (dict or string)
-
-        Returns:
-            Processed data dictionary
-
-        """
-        # If data is a string, try to parse it as a dictionary
-        if isinstance(data, str):
-            try:
-                parsed_data = json.loads(data)
-                data = parsed_data
-            except json.JSONDecodeError:
-                data = {"phone_status": data}
-
-        # At this point, data should be a dict
-        if not isinstance(data, dict):
-            data = {"phone_status": str(data)}
-
-        # If data is a dict but doesn't have phone_status key, try to get from status or state
-        if "phone_status" not in data:
-            status = data.get("status") or data.get("state") or data.get("value")
-            if status:
-                data = {"phone_status": status}
-
-        # Process status data
-        if "phone_status" in data:
-            data["phone_status"] = self._process_status(data["phone_status"])
-
-        return data
-
     async def _fetch_gns_metrics(self, api) -> dict[str, Any]:
         """Fetch GNS NAS metrics.
 
@@ -260,26 +177,9 @@ class GrandstreamCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             List of SIP account data
 
         """
-        sip_accounts: list[dict[str, Any]] = []
-        try:
-            sip_result = await self.hass.async_add_executor_job(api.get_accounts)
-            if isinstance(sip_result, dict) and sip_result.get("response") == "success":
-                sip_body = sip_result.get("body", [])
-                # Body should be a list of SIP accounts
-                if isinstance(sip_body, list):
-                    sip_accounts.extend(
-                        self._build_sip_account_dict(account)
-                        for account in sip_body
-                        if isinstance(account, dict)
-                    )
-                    _LOGGER.debug("SIP accounts retrieved: %s", sip_accounts)
-                elif isinstance(sip_body, dict):
-                    # Fallback: single account as dict
-                    sip_accounts.append(self._build_sip_account_dict(sip_body))
-        except (RuntimeError, ValueError, OSError) as e:
-            _LOGGER.debug("Failed to get SIP status: %s", e)
-
-        return sip_accounts
+        if not self.supports_sip:
+            return []
+        return await self.hass.async_add_executor_job(fetch_sip_accounts, api)
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Fetch data from API endpoint (polling).
@@ -317,7 +217,7 @@ class GrandstreamCoordinator(DataUpdateCoordinator[dict[str, Any]]):
 
             self._error_count = 0
             status = result.get("body", "unknown")
-            processed_status = self._process_status(status) + " "
+            processed_status = process_status(status) + " "
             _LOGGER.info("Device status updated: %s", processed_status)
             self.last_update_method = "poll"
 
@@ -345,7 +245,7 @@ class GrandstreamCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         try:
             _LOGGER.debug("Received push data: %s", data)
-            data = self._process_push_data(data)
+            data = process_push_data(data)
             self.last_update_method = "push"
             self.async_set_updated_data(data)
         except Exception as e:
@@ -361,7 +261,7 @@ class GrandstreamCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         """
         try:
             _LOGGER.debug("Processing sync push data: %s", data)
-            data = self._process_push_data(data)
+            data = process_push_data(data)
             self.last_update_method = "push"
             self.async_set_updated_data(data)
         except Exception as e:

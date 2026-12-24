@@ -34,7 +34,7 @@ and monitoring of your Grandstream devices directly through Home Assistant.
 - **Automatic Discovery**: Local network automatic device detection (Zeroconf)
 - **Digital Input Monitoring**: DI port states for alarm input, open door signal, door sensor and
   doorbell call
-- **Event Entities**: Key press events (doorbell key, admin key, quick keys) for automations
+- **Event Entities**: Door access, alarm, key press and digital input events for automations
 
 ## Installation Methods
 
@@ -158,9 +158,25 @@ If automatic discovery doesn't work properly, you can manually configure devices
   - Door Status Signal → Open / Closed
   - Doorbell Call Signal → Detected / Clear
 
-### Event Entities (GDS/GSC)
+### Event Entities (GDS)
 
-- **Key Events**: Doorbell key, admin key and quick key presses are exposed as event entities
+Device events are reported through aggregated entities; the event that fired is exposed as the
+`event_type` attribute of the entity state.
+
+- **Door Access**: how the door was opened or closed, e.g. `rfid`, `pin`, `face`, `ble`, `http`
+- **Alarm**: device alerts, e.g. `tamper`, `door_close_timeout`, `hostage`
+- **Key Press**: `doorbell`, `admin_key` and `quick_key_1` … `quick_key_4`; a GSC device reports
+  `call_key` instead of `doorbell`
+- **Digital Input**: each DI port in its configured mode, e.g. `di_1_doorbell_active`
+
+Which entities are created depends on the model. A GDS3722 has no doorbell key, no admin key and
+no quick keys, so it offers only the door access, alarm and digital input entities.
+
+> Migration: earlier releases created one entity per key, with unique ids ending in `_doorbell`,
+> `_admin_key` or `_quick_key_N`. Those are merged into the aggregated key press entity, so
+> automations and dashboards referencing the old entity ids need to be updated.
+
+> Note: The digital input sensors, key event entities and digital input device triggers described above currently require GDS373X firmware support. GDS372X/GSC356X firmware support for these features is planned for the 2027 release.
 
 ### GNS Sensors
 
