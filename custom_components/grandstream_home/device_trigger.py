@@ -139,6 +139,8 @@ async def async_get_triggers(
     has_anti_tamper = features.get("has_anti_tamper", False)
     has_person_stay_alarm = features.get("has_person_stay_alarm", False)
     has_security_mode = features.get("has_security_mode", False)
+    has_abnormal_sound_alarm = features.get("has_abnormal_sound_alarm", False)
+    has_sd_card = features.get("has_sd_card", False)
     has_password_unlock = features.get("has_password_unlock", False)
     has_face_recognition = features.get("has_face_recognition", False)
     has_admin_auth_failure_alarm = features.get("has_admin_auth_failure_alarm", False)
@@ -200,6 +202,12 @@ async def async_get_triggers(
 
     if not has_security_mode:
         triggers_to_remove.append("safe_room_alarm")
+
+    if not has_abnormal_sound_alarm:
+        triggers_to_remove.append("abnormal_sound")
+
+    if not has_sd_card:
+        triggers_to_remove.extend(["sd_card_unavailable", "sd_card_formatted"])
 
     if not has_password_unlock:
         triggers_to_remove.extend(

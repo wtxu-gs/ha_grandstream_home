@@ -333,6 +333,10 @@ class GrandstreamDeviceSensor(GrandstreamSensor):
                     return "account_locked"
                 if hasattr(api, "is_authenticated") and not api.is_authenticated:
                     return "auth_failed"
+                # No SIP means the phone status interface has no call state,
+                # a reachable device is simply online
+                if not self.coordinator.supports_sip:
+                    return "online"
 
         if self.entity_description.key_path and self._index is not None:
             value = self._get_by_path(

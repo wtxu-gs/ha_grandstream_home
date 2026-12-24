@@ -342,7 +342,8 @@
                     "account_locked": "账户已锁定",
                     "auth_failed": "认证失败",
                     "ha_control_disabled": "HA控制已禁用",
-                    "offline": "离线"
+                    "offline": "离线",
+                    "online": "在线"
                 }
             },
             "disk_size": {

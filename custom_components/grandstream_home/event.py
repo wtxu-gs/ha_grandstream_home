@@ -98,6 +98,8 @@ _ALARM_CAPABILITIES: dict[str, frozenset[str]] = {
     "has_rfid": frozenset({"unauthorized_rfid"}),
     "has_admin_auth_failure_alarm": frozenset({"admin_auth_failure"}),
     "has_power_alarm": frozenset({"power_insufficient"}),
+    "has_abnormal_sound_alarm": frozenset({"abnormal_sound"}),
+    "has_sd_card": frozenset({"sd_card_unavailable", "sd_card_formatted"}),
 }
 
 _KEY_CAPABILITIES: dict[str, frozenset[str]] = {
