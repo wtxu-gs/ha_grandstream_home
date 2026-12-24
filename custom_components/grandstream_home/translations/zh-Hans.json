@@ -143,7 +143,7 @@
             "disk_error": "磁盘错误/故障",
             "disk_offline": "磁盘离线",
             "disk_temperature_above": "磁盘温度超过阈值",
-            "door_close_timeout": "关门超时报警",
+            "door_close_timeout": "开门超时报警",
             "door_opened_any": "门被打开（任意方式）",
             "door_opened_ble": "蓝牙开门",
             "door_opened_card_face": "卡片+人脸识别开门",
@@ -245,7 +245,7 @@
                         "state": {
                             "abnormal_sound": "异常声音报警",
                             "admin_auth_failure": "后台管理员连续认证失败报警",
-                            "door_close_timeout": "关门超时报警",
+                            "door_close_timeout": "开门超时报警",
                             "high_temperature": "高温报警",
                             "hostage": "胁迫报警",
                             "keypad_error": "键盘多次输入错误报警",

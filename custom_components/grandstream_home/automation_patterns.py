@@ -136,7 +136,7 @@ GDS_TRIGGER_TYPES = {
     "sd_card_unavailable": "SD Card Unavailable Alarm",
     "sd_card_formatted": "SD Card Formatted Alarm",
     "safe_room_alarm": "Safe Room Alarm",
-    "door_close_timeout": "Door Close Timeout Alarm",
+    "door_close_timeout": "Door Open Timeout Alarm",
     "door_opened_any": "Door Opened (Any Method)",
     "door_opened_rfid": "Door Opened by RFID Card",
     "door_opened_sip": "Door Opened by SIP Call",

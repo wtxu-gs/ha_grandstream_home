@@ -9,10 +9,11 @@
 ### Changed
 
 - Notifications reach the platforms through a single dispatcher signal per config entry instead of a global bus event
-- Webhook payload parsing, the capability table and the protocol constants moved into the `grandstream-home-api` dependency. The declared floor is 0.1.10 to keep intersecting with the version Home Assistant pins; `resolve_device_features` is only provided by 0.1.11, so an existing 0.1.10 install must be upgraded manually.
+- Webhook payload parsing, the capability table and the protocol constants moved into the `grandstream-home-api` dependency. The floor is 0.1.11, the first release providing `resolve_device_features`.
 - Device events are exposed through four aggregated event entities for door access, alarm, key press and digital input
 - Device triggers are filtered through the capability table, so keys a model lacks are no longer offered
 - Unsupported access methods are filtered out of the door access event entity and the device triggers, including SIP, PIN and Touch Pass. Touch Pass is reported as unsupported for every model until its firmware support is confirmed, so no device offers it.
+- The label of the `door_close_timeout` alarm is corrected to Door Open Timeout Alarm / 开门超时报警, since the alert means the door stayed open too long. The identifier is unchanged, so existing automations keep working
 - The event type labels shown in the automation editor follow the wording of the matching device trigger, so one opening method reads the same in both places
 
 ### Removed
