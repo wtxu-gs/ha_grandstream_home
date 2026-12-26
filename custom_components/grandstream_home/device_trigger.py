@@ -135,6 +135,8 @@ async def async_get_triggers(
     has_bluetooth = features.get("has_bluetooth", False)
     has_nfc = features.get("has_nfc", False)
     has_rfid = features.get("has_rfid", False)
+    has_indoor_unit = features.get("has_indoor_unit", False)
+    has_indoor_unit_remote = features.get("has_indoor_unit_remote", False)
     has_duress_alarm = features.get("has_duress_alarm", False)
     has_anti_tamper = features.get("has_anti_tamper", False)
     has_person_stay_alarm = features.get("has_person_stay_alarm", False)
@@ -190,6 +192,12 @@ async def async_get_triggers(
 
     if not has_rfid:
         triggers_to_remove.extend(["door_opened_rfid", "unauthorized_rfid"])
+
+    if not has_indoor_unit:
+        triggers_to_remove.append("door_opened_indoor_unit")
+
+    if not has_indoor_unit_remote:
+        triggers_to_remove.append("door_opened_indoor_unit_remote")
 
     if not has_duress_alarm:
         triggers_to_remove.append("hostage")
