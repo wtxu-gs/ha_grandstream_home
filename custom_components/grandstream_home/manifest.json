@@ -17,8 +17,8 @@
   "requirements": ["grandstream-home-api>=0.1.13"],
   "version": "1.0.3",
   "zeroconf": [
-    { "type": "_https._tcp.local.", "name": "gds*" },
-    { "type": "_https._tcp.local.", "name": "gsc*" },
+    { "type": "_https._tcp.local.", "name": "gds_*" },
+    { "type": "_https._tcp.local.", "name": "gsc_*" },
     { "type": "_device-info._tcp.local.", "name": "*" }
   ]
 }
