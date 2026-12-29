@@ -40,7 +40,22 @@ GNS 系列 NAS 设备以及 GWN 系列网管交换机。此集成使您能够直
 
 ## 安装方法
 
-### 方法一：HACS 安装（推荐）
+### 方法一：Marketplace 安装（推荐，Home Assistant 2026.11 及以上）
+
+自 Home Assistant 2026.11 起，原 HACS 已整合为系统内置的 **Marketplace**（市场），无需再单独安装 HACS。
+
+1. 在 Home Assistant 中，进入 **设置 → Marketplace**（首次打开需阅读并接受社区内容风险提示）
+2. 搜索 "Grandstream Home"，点击 **安装**
+3. 按提示重启 Home Assistant
+4. 重启后进入 **设置 → 设备与服务 → 添加集成**
+5. 搜索 "Grandstream Home" 并按照设置向导操作
+
+> - 之前通过 HACS 安装的集成会在首次打开 Marketplace 时自动迁移。
+> - 如 GitHub 下载较慢，可在 Marketplace 右上角的「下载源（Download Source）」菜单中切换下载源。
+
+### 方法二：HACS 安装
+
+适用于低于 2026.11、没有内置 Marketplace 的旧版 Home Assistant，或仍使用独立 HACS 插件管理自定义集成的用户：
 
 1. 如果尚未安装 [HACS](https://hacs.xyz/)，请先安装
 2. 在 Home Assistant 中，转到 HACS → 集成
@@ -50,7 +65,7 @@ GNS 系列 NAS 设备以及 GWN 系列网管交换机。此集成使您能够直
 6. 在 Home Assistant 中，转到 设置 → 设备与服务 → 添加集成
 7. 搜索 "Grandstream Home" 并按照设置向导操作
 
-### 方法二：脚本安装（推荐）
+### 方法三：脚本安装
 
 项目提供了两种安装脚本，支持自动检测和安装：
 
@@ -88,7 +103,7 @@ HA_CONFIG_DIR=/config ./install.sh
 - 安装验证
 - 支持卸载功能
 
-### 方法三：手动安装
+### 方法四：手动安装
 
 1. 从 [发布页面](https://github.com/GrandstreamEngineering/grandstream_home/releases) 下载最新版本
 2. 解压缩 zip 文件

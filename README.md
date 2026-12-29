@@ -44,7 +44,22 @@ This integration enables local control and monitoring of your Grandstream device
 
 ## Installation Methods
 
-### Method 1: HACS Installation (Recommended)
+### Method 1: Marketplace Installation (Recommended for Home Assistant 2026.11+)
+
+Since Home Assistant 2026.11, HACS has been integrated into Home Assistant as the built-in **Marketplace** — you do not need to install HACS separately.
+
+1. In Home Assistant, go to **Settings → Marketplace** (on first launch, review and accept the community content notice)
+2. Search for "Grandstream Home" and click **Install**
+3. Restart Home Assistant when prompted
+4. In Home Assistant, go to **Settings → Devices & Services → Add Integration**
+5. Search for "Grandstream Home" and follow the setup wizard
+
+> - Integrations previously installed via HACS are migrated to Marketplace automatically on first launch.
+> - If GitHub download is slow, you can switch the download source via **Download Source** in the top-right menu of Marketplace.
+
+### Method 2: HACS Installation
+
+For Home Assistant versions older than 2026.11 that do not have the built-in Marketplace, or if you still manage custom integrations with the standalone HACS plugin:
 
 1. Install [HACS](https://hacs.xyz/) if you haven't already
 2. In Home Assistant, go to HACS → Integrations
@@ -54,7 +69,7 @@ This integration enables local control and monitoring of your Grandstream device
 6. In Home Assistant, go to Settings → Devices & Services → Add Integration
 7. Search for "Grandstream Home" and follow the setup wizard
 
-### Method 2: Script Installation (Recommended)
+### Method 3: Script Installation
 
 The project provides two installation scripts that support automatic detection and installation:
 
@@ -92,7 +107,7 @@ HA_CONFIG_DIR=/config ./install.sh
 - Installation verification
 - Support for uninstall functionality
 
-### Method 3: Manual Installation
+### Method 4: Manual Installation
 
 1. Download the latest release from the [Releases page](https://github.com/GrandstreamEngineering/grandstream_home/releases)
 2. Extract the zip file
