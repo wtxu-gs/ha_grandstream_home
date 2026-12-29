@@ -90,7 +90,7 @@
                     "name": "Device Name"
                 },
                 "data_description": {
-                    "device_type": "Select device type: GDS (Access Control Device) or GNS (Network Storage)",
+                    "device_type": "Select device type: GDS or GSC (access control devices), GNS (network storage), or GWN78XX switch",
                     "host": "IP address or hostname of the device",
                     "name": "Friendly name for the device"
                 },
@@ -327,6 +327,9 @@
             },
             "wake": {
                 "name": "Wake Up"
+            },
+            "poe_soft_reboot": {
+                "name": "PoE Soft Reboot"
             }
         },
         "sensor": {
@@ -343,7 +346,8 @@
                     "auth_failed": "Authentication Failed",
                     "ha_control_disabled": "HA Control Disabled",
                     "offline": "Offline",
-                    "online": "Online"
+                    "online": "Online",
+                    "unknown": "Unknown"
                 }
             },
             "disk_size": {
@@ -390,6 +394,40 @@
             },
             "system_uptime": {
                 "name": "System Uptime"
+            },
+            "port_link_speed": {
+                "name": "Port {port_name} Link Speed"
+            },
+            "port_poe_power": {
+                "name": "Port {port_name} PoE Power"
+            },
+            "port_receive_rate": {
+                "name": "Port {port_name} Receive Rate"
+            },
+            "port_transmit_rate": {
+                "name": "Port {port_name} Transmit Rate"
+            },
+            "remaining_power": {
+                "name": "Remaining Power"
+            },
+            "total_power": {
+                "name": "Total Consumption Power"
+            }
+        },
+        "switch": {
+            "block_client": {
+                "name": "Blocked {mac_address}"
+            },
+            "port_enable": {
+                "name": "Port {port_name} Enable"
+            },
+            "port_poe": {
+                "name": "Port {port_name} PoE"
+            }
+        },
+        "update": {
+            "firmware_update": {
+                "name": "Firmware"
             }
         }
     },
@@ -457,6 +495,37 @@
                 }
             },
             "name": "Wake Up"
+        }
+    },
+    "exceptions": {
+        "firmware_install_failed": {
+            "message": "Firmware upgrade failed"
+        },
+        "firmware_install_no_api": {
+            "message": "Unable to reach the device API for firmware upgrade"
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "data": {
+                    "block_client": "Network access controlled clients"
+                },
+                "data_description": {
+                    "block_client": "Select clients whose network access you want to control via switches."
+                },
+                "title": "GWN Switch Options"
+            }
+        }
+    },
+    "selector": {
+        "device_type": {
+            "options": {
+                "GDS": "GDS",
+                "GSC": "GSC",
+                "GNS": "GNS",
+                "GWN_SWITCH": "GWN78XX"
+            }
         }
     }
 }

@@ -3,8 +3,8 @@
 [English](README.md) | [简体中文](README_zh.md)
 
 A powerful Home Assistant custom integration that provides comprehensive support for Grandstream devices,
-including GDS series door access devices and GNS series NAS devices. This integration enables local control
-and monitoring of your Grandstream devices directly through Home Assistant.
+including GDS series door access devices, GNS series NAS devices and GWN series managed network switches.
+This integration enables local control and monitoring of your Grandstream devices directly through Home Assistant.
 
 ## Key Features
 
@@ -12,26 +12,32 @@ and monitoring of your Grandstream devices directly through Home Assistant.
 
 - **GDS372X/GDS373X/GSC356X**: Real-time status monitoring, call status detection, device control, door lock functionality
 - **GNS5004E/GNS5004R**: Storage monitoring, system performance monitoring, temperature detection, device control
+- **GWN78XX Switches**: Managed PoE/non-PoE network switches with port control, PoE power monitoring and firmware update
 
 ### Monitoring Metrics
 
 - **GDS/GSC Devices**: Phone status, available accounts, call status, ringing status
 - **GNS Devices**: CPU usage, memory usage, storage pool status, disk health status, network traffic,
   temperature monitoring
+- **GWN Switches**: CPU/memory usage, CPU/system temperature, uptime, PoE total/remaining power, per-port
+  receive/transmit rate and link speed
 
 ### Device Control
 
-- **Reboot Device**: Support for GDS/GSC and GNS device reboot
+- **Reboot Device**: Support for GDS/GSC, GNS and GWN Switch device reboot
 - **Power Management**: GNS device sleep, wake, shutdown functions
 - **Camera Support**: GDS/GSC device RTSP streaming and snapshot functionality
 - **Door Lock Control**: GDS/GSC device door lock and unlock operations
+- **GWN Switch Control**: Port enable/disable, PoE port mode control, PoE power cycling and blocked-client
+  management via switches, services and a firmware update entity
 
 ### Integration Features
 
 - **Real-time Updates**: Local push notifications for instant device status changes
 - **Camera Integration**: RTSP stream support for compatible devices
 - **Device Actions**: Control devices, custom device automations and services
-- **Automatic Discovery**: Local network automatic device detection (Zeroconf)
+- **Automatic Discovery**: Local network automatic device detection (Zeroconf), including GWN Controller and HTTPS service discovery for GWN switches
+- **Rediscovery Safety**: When a discovered GWN Switch advertises a new IP, the new address is only adopted after a TCP reachability check so a working connection is not replaced by an unreachable one
 - **Digital Input Monitoring**: DI port states for alarm input, open door signal, door sensor and
   doorbell call
 - **Event Entities**: Door access, alarm, key press and digital input events for automations
@@ -118,12 +124,19 @@ HA_CONFIG_DIR=/config ./install.sh
    - Password
    - Optional: Custom port
 
+### GWN Switch Configuration
+
+1. Ensure your GWN Switch is connected to the same network as Home Assistant and its web management HTTPS service is enabled
+2. Default username: `admin` (a custom username can be entered during setup)
+3. Default port: `443` with HTTPS; RTSP and webhook setup are skipped for GWN switches
+4. PoE entities are created automatically on PoE-capable models (models ending in `P`, such as GWN7802P)
+
 ### Automatic Discovery (Zeroconf)
 
 The integration supports automatic discovery functionality:
 
-- Automatically identifies GDS372X and GNS devices
-- Automatically configures device names and ports
+- Automatically identifies GDS372X, GNS and GWN Switch devices (via `_device-info._tcp`, `_https._tcp` and `_gwn_controller._udp` services)
+- Automatically configures device names and ports; GWN switches default to HTTPS port 443
 
 ### Manual Configuration Method
 
@@ -133,7 +146,7 @@ If automatic discovery doesn't work properly, you can manually configure devices
 2. Search for "Grandstream Home Integration"
 3. In the configuration interface, select "Manual Configuration"
 4. Enter the following information:
-   - **Device Type**: Select GDS or GNS
+   - **Device Type**: Select GDS, GSC (both are access control devices), GNS or GWN78XX Switch
    - **Device IP Address**: Device's IP address on the local network
 5. Click "Submit" to proceed with the next configuration step
 
@@ -188,6 +201,13 @@ no quick keys, so it offers only the door access, alarm and digital input entiti
 - **Temperature Monitoring**: CPU temperature and system temperature
 - **Fan Status**: Fan operation status and mode
 
+### GWN Switch Sensors
+
+- **System Sensors**: CPU usage, memory usage, CPU temperature, system temperature and uptime
+- **Device Status**: `online`, `offline`, `auth_failed` or `account_locked` (indicating login lock on the switch)
+- **PoE Power**: Total consumption power and remaining power in watts
+- **Per-Port Sensors**: Link speed and receive/transmit rates; ports that appear after startup are added automatically
+
 ## Button Controls
 
 ### GDS/GSC Device Buttons
@@ -200,6 +220,21 @@ no quick keys, so it offers only the door access, alarm and digital input entiti
 - **Sleep Device**: Put GNS into sleep state
 - **Wake Device**: Wake GNS from sleep state
 - **Shutdown Device**: Safely shutdown GNS
+
+### GWN Switch Buttons
+
+- **Restart**: Reboot the switch
+- **PoE Soft Reboot**: Soft-reboot the PoE subsystem (PoE-capable models only)
+
+## Switch Controls (GWN Switch)
+
+- **Port Enable** (`Port <name> Enable`): Enable or disable a switch port
+- **Port PoE** (`Port <name> PoE`): Control PoE output on a port (PoE models only)
+- **Blocked Clients** (`Blocked <MAC>`): Created for MAC addresses selected in Settings → Devices & Services → Grandstream Home → Configure. A switch is ON when the client has network access and OFF when the client is blocked.
+
+## Firmware Update (GWN Switch)
+
+- **Firmware**: Update entity showing the current and available firmware versions for GWN Switch devices
 
 ## Lock Controls
 
@@ -227,6 +262,7 @@ The integration provides the following services:
 - `grandstream_home.sleep_device`: Put a GNS device to sleep
 - `grandstream_home.wake_device`: Wake up a sleeping GNS device
 - `grandstream_home.shutdown_device`: Shutdown a GNS device
+- `grandstream_home.reset_all_alarms`: Reset all alarms on a device
 
 ### Camera Functionality (for GDS/GSC devices)
 

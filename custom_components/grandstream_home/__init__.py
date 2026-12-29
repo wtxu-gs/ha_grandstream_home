@@ -6,8 +6,7 @@ import logging
 import socket
 from typing import Any
 
-from grandstream_home_api import GDSPhoneAPI, GNSNasAPI
-
+from grandstream_home_api import GDSPhoneAPI, GNSNasAPI, GWNSwitchAPI
 from homeassistant.components import webhook
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, Platform
@@ -35,10 +34,11 @@ from .const import (
     DEFAULT_PORT,
     DEVICE_TYPE_GDS,
     DEVICE_TYPE_GNS_NAS,
+    DEVICE_TYPE_GWN_SWITCH,
     DOMAIN,
 )
-from .coordinator import GrandstreamCoordinator
-from .device import GDSDevice, GNSNASDevice
+from .coordinator import GrandstreamCoordinator, GWNSwitchCoordinator
+from .device import GDSDevice, GNSNASDevice, GWNSwitchDevice
 from .error import GrandstreamHAControlDisabledError
 from .receiver import GsWebhookCommandReceiver, GsWebhookStatusReceiver
 from .services import async_setup_services
@@ -55,18 +55,23 @@ PLATFORMS = [
     Platform.SENSOR,
 ]
 
+# GWN Switch uses a subset of platforms
+GWN_SWITCH_PLATFORMS = [Platform.BUTTON, Platform.SENSOR, Platform.SWITCH, Platform.UPDATE]
+
 type GrandstreamConfigEntry = ConfigEntry[dict[str, Any]]
 
 # Device type mapping to API classes
 DEVICE_API_MAPPING = {
     DEVICE_TYPE_GDS: GDSPhoneAPI,
     DEVICE_TYPE_GNS_NAS: GNSNasAPI,
+    DEVICE_TYPE_GWN_SWITCH: GWNSwitchAPI,
 }
 
 # Device type mapping to device classes
 DEVICE_CLASS_MAPPING = {
     DEVICE_TYPE_GDS: GDSDevice,
     DEVICE_TYPE_GNS_NAS: GNSNASDevice,
+    DEVICE_TYPE_GWN_SWITCH: GWNSwitchDevice,
 }
 
 
@@ -216,6 +221,17 @@ def _create_api_instance(api_class, device_type: str, entry: ConfigEntry) -> Any
             verify_ssl=verify_ssl,
         )
 
+    if device_type == DEVICE_TYPE_GWN_SWITCH:
+        port = entry.data.get(CONF_PORT, DEFAULT_PORT)
+        return api_class(
+            host,
+            username,
+            password,
+            port=port,
+            use_https=use_https,
+            verify_ssl=verify_ssl,
+        )
+
     # Default fallback
     return api_class(host, username, password)
 
@@ -239,6 +255,15 @@ async def _attempt_api_login(hass: HomeAssistant, api: Any) -> None:
                 ):
                     _LOGGER.warning(
                         "Account is temporarily locked, integration will retry later"
+                    )
+                    return  # Don't raise auth failed for temporary locks
+
+                # Check if GWN Switch account is locked
+                if hasattr(api, "is_locked") and api.is_locked:
+                    _LOGGER.warning(
+                        "GWN Switch account is locked (%d seconds remaining), "
+                        "integration will retry later",
+                        api.lock_remain_seconds,
                     )
                     return  # Don't raise auth failed for temporary locks
 
@@ -479,7 +504,10 @@ async def _setup_coordinator(
 ) -> Any:
     """Set up data coordinator."""
     _LOGGER.debug("Starting coordinator creation")
-    coordinator = GrandstreamCoordinator(hass, device_type, entry)
+    if device_type == DEVICE_TYPE_GWN_SWITCH:
+        coordinator = GWNSwitchCoordinator(hass, entry)
+    else:
+        coordinator = GrandstreamCoordinator(hass, device_type, entry)
     await coordinator.async_config_entry_first_refresh()
     _LOGGER.debug("Coordinator initialization completed")
     return coordinator
@@ -522,7 +550,12 @@ async def _update_stored_data(
 
 async def _setup_platforms(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Set up all platforms."""
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    device_type = entry.data.get(CONF_DEVICE_TYPE, DEVICE_TYPE_GDS)
+    if device_type == DEVICE_TYPE_GWN_SWITCH:
+        platforms = GWN_SWITCH_PLATFORMS
+    else:
+        platforms = PLATFORMS
+    await hass.config_entries.async_forward_entry_setups(entry, platforms)
 
 
 async def _configure_gds_device(
@@ -652,7 +685,29 @@ async def _update_device_info_from_api(
     device: Any,
     discovery_version: str | None = None,
 ) -> None:
-    """Update device information from API for GNS devices."""
+    """Update device information from API."""
+    # GWN Switch: get system info from coordinator data
+    if device_type == DEVICE_TYPE_GWN_SWITCH and api and hasattr(api, "get_sys_sysinfo"):
+        try:
+            sysinfo = await hass.async_add_executor_job(api.get_sys_sysinfo)
+            if sysinfo:
+                fw_ver = sysinfo.get("fwVer")
+                if fw_ver:
+                    device.set_firmware_version(fw_ver)
+                elif discovery_version:
+                    device.set_firmware_version(discovery_version)
+                # Update MAC address from system info
+                sys_mac = sysinfo.get("sysMac")
+                if sys_mac and hasattr(device, "set_mac_address"):
+                    device.set_mac_address(sys_mac)
+            elif discovery_version:
+                device.set_firmware_version(discovery_version)
+        except (OSError, ValueError, RuntimeError) as e:
+            _LOGGER.warning("Failed to get GWN Switch device info: %s", e)
+            if discovery_version:
+                device.set_firmware_version(discovery_version)
+        return
+
     if (
         device_type != DEVICE_TYPE_GNS_NAS
         or not api
@@ -745,7 +800,9 @@ async def async_unload_entry(
     await _unregister_webhooks(hass, entry)
 
     # Unload platforms
-    unload_ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
+    device_type = entry.data.get(CONF_DEVICE_TYPE, DEVICE_TYPE_GDS)
+    platforms = GWN_SWITCH_PLATFORMS if device_type == DEVICE_TYPE_GWN_SWITCH else PLATFORMS
+    unload_ok = await hass.config_entries.async_unload_platforms(entry, platforms)
     if unload_ok:
         hass.data[DOMAIN].pop(entry.entry_id)
     return unload_ok

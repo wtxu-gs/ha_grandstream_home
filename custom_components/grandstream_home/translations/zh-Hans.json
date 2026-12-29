@@ -90,7 +90,7 @@
                     "name": "设备名称"
                 },
                 "data_description": {
-                    "device_type": "选择设备类型: GDS (门禁设备) 或 GNS (网络存储)",
+                    "device_type": "选择设备类型: GDS 或 GSC (门禁设备)、GNS (网络存储) 或 GWN78XX交换机",
                     "host": "设备的IP地址或主机名",
                     "name": "设备的友好名称"
                 },
@@ -327,6 +327,9 @@
             },
             "wake": {
                 "name": "唤醒"
+            },
+            "poe_soft_reboot": {
+                "name": "PoE软重启"
             }
         },
         "sensor": {
@@ -343,7 +346,8 @@
                     "auth_failed": "认证失败",
                     "ha_control_disabled": "HA控制已禁用",
                     "offline": "离线",
-                    "online": "在线"
+                    "online": "在线",
+                    "unknown": "未知"
                 }
             },
             "disk_size": {
@@ -390,6 +394,40 @@
             },
             "system_uptime": {
                 "name": "系统运行时间"
+            },
+            "port_link_speed": {
+                "name": "端口{port_name}链接速率"
+            },
+            "port_poe_power": {
+                "name": "端口{port_name} PoE功率"
+            },
+            "port_receive_rate": {
+                "name": "端口{port_name}接收速率"
+            },
+            "port_transmit_rate": {
+                "name": "端口{port_name}发送速率"
+            },
+            "remaining_power": {
+                "name": "剩余功率"
+            },
+            "total_power": {
+                "name": "总消耗功率"
+            }
+        },
+        "switch": {
+            "block_client": {
+                "name": "阻止 {mac_address}"
+            },
+            "port_enable": {
+                "name": "端口{port_name}启用"
+            },
+            "port_poe": {
+                "name": "端口{port_name} PoE"
+            }
+        },
+        "update": {
+            "firmware_update": {
+                "name": "固件"
             }
         }
     },
@@ -457,6 +495,65 @@
                 }
             },
             "name": "唤醒"
+        },
+        "block_client": {
+            "description": "阻止客户端，将其MAC地址加入GWN交换机过滤列表。",
+            "fields": {
+                "device_id": {
+                    "description": "GWN交换机设备。",
+                    "name": "设备"
+                },
+                "key": {
+                    "description": "动态MAC表中的条目key（如 000B82105321_1_15）。",
+                    "name": "MAC Key"
+                }
+            },
+            "name": "阻止客户端"
+        },
+        "unblock_client": {
+            "description": "取消阻止客户端，将MAC地址从GWN交换机过滤列表中移除。",
+            "fields": {
+                "device_id": {
+                    "description": "GWN交换机设备。",
+                    "name": "设备"
+                },
+                "key": {
+                    "description": "要移除的MAC过滤key（如 1_00%3A0B%3A82%3A00%3AAA%3AC0）。",
+                    "name": "MAC Key"
+                }
+            },
+            "name": "取消阻止客户端"
+        }
+    },
+    "exceptions": {
+        "firmware_install_failed": {
+            "message": "固件升级失败"
+        },
+        "firmware_install_no_api": {
+            "message": "无法连接设备 API 进行固件升级"
+        }
+    },
+    "options": {
+        "step": {
+            "init": {
+                "data": {
+                    "block_client": "网络访问控制的客户端"
+                },
+                "data_description": {
+                    "block_client": "选择要通过开关控制网络访问的客户端。"
+                },
+                "title": "GWN交换机选项"
+            }
+        }
+    },
+    "selector": {
+        "device_type": {
+            "options": {
+                "GDS": "GDS",
+                "GSC": "GSC",
+                "GNS": "GNS",
+                "GWN_SWITCH": "GWN78XX"
+            }
         }
     }
 }

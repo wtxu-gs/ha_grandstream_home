@@ -37,6 +37,15 @@ CONF_FIRMWARE_VERSION = "firmware_version"  # Firmware version from discovery
 DEVICE_TYPE_GDS = "GDS"
 DEVICE_TYPE_GSC = "GSC"
 DEVICE_TYPE_GNS_NAS = "GNS"
+DEVICE_TYPE_GWN_SWITCH = "GWN_SWITCH"
+DEVICE_TYPE_GWN_ROUTER = "GWN_ROUTER"
+DEVICE_TYPE_GWN_AP = "GWN_AP"
+
+# GWN device default username
+DEFAULT_USERNAME_GWN = "admin"
+
+# GWN Switch client blocking configuration
+CONF_BLOCK_CLIENT = "block_client"
 
 # Device Product Models
 PRODUCT_GDS3722 = "GDS3722"
@@ -56,6 +65,15 @@ SIGNAL_NOTIFICATION = f"{DOMAIN}_notification"
 DEVICE_ACTIONS_MAP = {
     "GDS": ["reboot_device"],
     "GNS": ["reboot_device", "sleep_device", "wake_device", "shutdown_device"],
+    "GWN_SWITCH": ["reboot_device"],
+}
+
+# GWN Switch device features
+GWN_SWITCH_FEATURES = {
+    "has_poe": True,
+    "has_port_control": True,
+    "has_mac_filter": True,
+    "has_firmware_update": True,
 }
 
 # Default Port Settings
@@ -67,4 +85,6 @@ INTEGRATION_VERSION = "1.0.0"
 
 # Coordinator settings
 COORDINATOR_UPDATE_INTERVAL = 10  # seconds - How often to poll device status
+COORDINATOR_GWN_SWITCH_UPDATE_INTERVAL = 30  # seconds - GWN Switch polling interval
+COORDINATOR_GWN_SWITCH_FIRMWARE_CHECK_EVERY = 1  # firmware check every poll
 COORDINATOR_ERROR_THRESHOLD = 3  # Max consecutive errors before marking unavailable

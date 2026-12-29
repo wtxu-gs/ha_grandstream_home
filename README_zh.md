@@ -2,8 +2,8 @@
 
 [English](README.md) | [简体中文](README_zh.md)
 
-一个功能丰富的 Home Assistant 自定义集成，提供对 Grandstream 设备的支持，包括 GDS 系列门禁设备和
-GNS 系列 NAS 设备。此集成使您能够直接通过 Home Assistant 本地控制和监控您的 Grandstream 设备。
+一个功能丰富的 Home Assistant 自定义集成，提供对 Grandstream 设备的支持，包括 GDS 系列门禁设备、
+GNS 系列 NAS 设备以及 GWN 系列网管交换机。此集成使您能够直接通过 Home Assistant 本地控制和监控您的 Grandstream 设备。
 
 ## 主要功能
 
@@ -11,25 +11,30 @@ GNS 系列 NAS 设备。此集成使您能够直接通过 Home Assistant 本地�
 
 - **GDS372X/GDS373X/GSC356X**: 实时状态监控、通话状态检测、设备控制、门锁功能
 - **GNS5004E/GNS5004R**: 存储监控、系统性能监控、温度检测、设备控制
+- **GWN78XX 交换机**: 支持 PoE/非 PoE 网管交换机，具备端口控制、PoE 功率监控与固件更新
 
 ### 监控指标
 
 - **GDS/GSC 设备**: 电话状态、可用账号、通话状态、振铃状态
 - **GNS 设备**: CPU使用率、内存使用率、存储池状态、磁盘健康状态、网络流量、温度监控
+- **GWN 交换机**: CPU/内存使用率、CPU/系统温度、运行时间、PoE 总/剩余功率、逐端口收发速率与链路速率
 
 ### 设备控制
 
-- **重启设备**: 支持GDS/GSC和GNS设备重启
+- **重启设备**: 支持GDS/GSC、GNS 和 GWN 交换机设备重启
 - **电源管理**: GNS设备睡眠、唤醒、关机功能
 - **摄像头支持**: GDS/GSC设备RTSP流媒体和快照功能
 - **门锁控制**: GDS/GSC设备门锁开关操作
+- **GWN 交换机控制**: 端口启用/禁用、PoE 端口模式控制、PoE 电源循环与客户端封禁，
+  通过开关、服务与固件更新实体实现
 
 ### 集成特性
 
 - **实时更新**: 本地推送通知，即时设备状态变化
 - **摄像头集成**: 支持兼容设备的 RTSP 流
 - **设备操作**: 控制设备、自定义设备自动化和服务
-- **自动发现**: 本地网络自动设备检测 (Zeroconf)
+- **自动发现**: 本地网络自动设备检测 (Zeroconf)，支持 GWN Controller 与 HTTPS 服务发现 GWN 交换机
+- **重发现保护**: 发现 GWN 交换机通告了新 IP 时，先做 TCP 可达性检测，避免用不可达地址覆盖原本正常的连接
 - **数字输入监控**: DI 端口状态（报警信号、开门信号、门状态信号、门铃呼叫信号）
 - **事件实体**: 门禁、告警、按键和数字输入事件用于自动化
 
@@ -115,12 +120,19 @@ HA_CONFIG_DIR=/config ./install.sh
    - 密码
    - 可选: 自定义端口
 
+### GWN 交换机配置
+
+1. 确保 GWN 交换机与 Home Assistant 在同一局域网，并已开启 Web 管理 HTTPS 服务
+2. 默认用户名：`admin`（配置过程中也可输入自定义用户名）
+3. 默认端口：`443`（HTTPS）；GWN 交换机无需配置 RTSP 和 Webhook，会自动跳过相关步骤
+4. PoE 机型（型号以 `P` 结尾，如 GWN7802P）会自动创建 PoE 相关实体
+
 ### 自动发现 (Zeroconf)
 
 集成支持自动发现功能：
 
-- 自动识别 GDS372X 和 GNS 设备
-- 自动配置设备名称和端口
+- 自动识别 GDS372X、GNS 和 GWN 交换机（通过 `_device-info._tcp`、`_https._tcp` 和 `_gwn_controller._udp` 服务）
+- 自动配置设备名称和端口；GWN 交换机默认使用 443 HTTPS 端口
 
 ### 手动配置方式
 
@@ -130,7 +142,7 @@ HA_CONFIG_DIR=/config ./install.sh
 2. 搜索 "Grandstream 家庭集成"
 3. 在配置界面选择 "手动配置"
 4. 输入以下信息：
-   - **设备类型**: 选择 GDS 或 GNS
+   - **设备类型**: 选择 GDS、GSC（均为门禁设备）、GNS 或 GWN78XX 交换机
    - **设备 IP 地址**: 设备在局域网中的 IP 地址
 5. 点击 "提交" 进行下一步配置
 
@@ -179,6 +191,13 @@ HA_CONFIG_DIR=/config ./install.sh
 - **温度监控**: CPU 温度和系统温度
 - **风扇状态**: 风扇运行状态和模式
 
+### GWN 交换机传感器
+
+- **系统传感器**: CPU 使用率、内存使用率、CPU 温度、系统温度和运行时长
+- **设备状态**: `online`、`offline`、`auth_failed` 或 `account_locked`（表示交换机登录被锁定）
+- **PoE 功率**: PoE 总消耗功率（W）与剩余功率（W）
+- **端口传感器**: 各端口链路速率与收/发速率；启动后新上线的端口会自动补充创建
+
 ## 按钮控制
 
 ### GDS/GSC 设备按钮
@@ -191,6 +210,21 @@ HA_CONFIG_DIR=/config ./install.sh
 - **睡眠设备**: 使 GNS 进入睡眠状态
 - **唤醒设备**: 从睡眠状态唤醒 GNS
 - **关闭设备**: 安全关闭 GNS
+
+### GWN 交换机按钮
+
+- **重启 (Restart)**: 重启交换机
+- **PoE 软重启 (PoE Soft Reboot)**: 软重启 PoE 子系统（仅 PoE 机型）
+
+## 开关控制（GWN 交换机）
+
+- **端口启用**（`Port <name> Enable`）: 启用或禁用交换机端口
+- **端口 PoE**（`Port <name> PoE`）: 控制端口 PoE 供电（仅 PoE 机型）
+- **终端阻断开关**（`Blocked <MAC>`）: 在 设置 → 设备与服务 → Grandstream Home → 配置 选项中选择 MAC 地址后生成。开关为 ON 表示终端可正常联网，OFF 表示终端被阻断。
+
+## 固件升级（GWN 交换机）
+
+- **固件 (Firmware)** 更新实体：显示 GWN 交换机当前固件版本与可升级版本
 
 ## 门锁控制
 
@@ -218,6 +252,7 @@ HA_CONFIG_DIR=/config ./install.sh
 - `grandstream_home.sleep_device`: 使 GNS 设备进入睡眠状态
 - `grandstream_home.wake_device`: 唤醒睡眠中的 GNS 设备
 - `grandstream_home.shutdown_device`: 关闭 GNS 设备
+- `grandstream_home.reset_all_alarms`: 复位设备上的所有告警
 
 ### 摄像头功能（适用于GDS/GSC设备）
 
