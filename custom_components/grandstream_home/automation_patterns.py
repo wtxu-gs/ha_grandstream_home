@@ -11,6 +11,8 @@ from grandstream_home_api import (
     DI_MODE_DOOR_STATE,
     DI_MODE_DOORBELL_CALL,
     DI_MODE_OPEN_SIGNAL,
+    DI_QUICK_KEY_MODE_SLUGS,
+    QUICK_KEY_IDS,
     parse_di_report,
 )
 
@@ -55,6 +57,11 @@ GDS_BIZ_TRIGGER_TYPES = {
     "di_3_open_signal": "Digital Input 3 Open Door Signal",
     "di_3_door_sensor": "Digital Input 3 Door Sensor",
     "di_3_doorbell": "Digital Input 3 Doorbell Call",
+    **{
+        f"di_{port}_quick_key_{key_id}": f"Digital Input {port} Quick Key {key_id} Call"
+        for port in (1, 2, 3)
+        for key_id in (1, 2, 3, 4)
+    },
 }
 
 GSC_BIZ_TRIGGER_TYPES = {
@@ -88,6 +95,11 @@ BIZ_TYPE_MAPPING = {
     "di_3_open_signal": "4",
     "di_3_door_sensor": "4",
     "di_3_doorbell": "4",
+    **{
+        f"di_{port}_quick_key_{key_id}": "4"
+        for port in (1, 2, 3)
+        for key_id in (1, 2, 3, 4)
+    },
 }
 
 # Trigger type -> (detailMap field, expected value) for triggers sharing a bizType
@@ -100,6 +112,11 @@ BIZ_KEY_ID_MAPPING = {
         f"di_{port}_{kind}": ("diInputId", str(port))
         for port in (1, 2, 3)
         for kind in ("alarm", "open_signal", "door_sensor", "doorbell")
+    },
+    **{
+        f"di_{port}_quick_key_{key_id}": ("diInputId", str(port))
+        for port in (1, 2, 3)
+        for key_id in (1, 2, 3, 4)
     },
 }
 
@@ -117,6 +134,11 @@ BIZ_DI_MODE_MAPPING = {
     "di_3_open_signal": DI_MODE_OPEN_SIGNAL,
     "di_3_door_sensor": DI_MODE_DOOR_STATE,
     "di_3_doorbell": DI_MODE_DOORBELL_CALL,
+    **{
+        f"di_{port}_quick_key_{key_id}": DI_QUICK_KEY_MODE_SLUGS[f"quick_key_{key_id}"]
+        for port in (1, 2, 3)
+        for key_id in QUICK_KEY_IDS
+    },
 }
 
 BIZ_TRIGGERS = set(BIZ_TYPE_MAPPING)

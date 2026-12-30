@@ -7,10 +7,12 @@ import logging
 from typing import Any
 
 from grandstream_home_api import (
-    DI_ACTIVE_LEVEL,
+    DI_QUICK_KEY_MODE_SLUGS,
     NOTIFICATION_ALARM,
     NOTIFICATION_BIZ,
+    QUICK_KEY_IDS,
     as_int,
+    is_di_level_active,
     parse_di_report,
     resolve_device_features,
 )
@@ -73,6 +75,13 @@ DI_STATE_LABELS = {
     DI_STATE_INACTIVE: "Inactive (alarm cleared)",
     DI_STATE_ANY: "Any state change",
 }
+
+_DI_3_QUICK_KEY_TRIGGERS = tuple(
+    f"di_3_quick_key_{key_id}" for key_id in QUICK_KEY_IDS
+)
+_DI_QUICK_KEY_TRIGGERS = tuple(
+    f"di_{port}_{mode}" for port in (1, 2, 3) for mode in DI_QUICK_KEY_MODE_SLUGS
+)
 
 
 # Trigger schema
@@ -164,9 +173,12 @@ async def async_get_triggers(
                 "di_3_doorbell",
             ]
         )
+        triggers_to_remove.extend(_DI_3_QUICK_KEY_TRIGGERS)
 
     if not has_doorbell_key:
-        triggers_to_remove.append("doorbell_pressed")
+        triggers_to_remove.extend(
+            ["doorbell_pressed", "di_1_doorbell", "di_2_doorbell", "di_3_doorbell"]
+        )
 
     if not has_admin_key:
         triggers_to_remove.append("admin_key_pressed")
@@ -180,6 +192,7 @@ async def async_get_triggers(
                 "quick_key_4_pressed",
             ]
         )
+        triggers_to_remove.extend(_DI_QUICK_KEY_TRIGGERS)
 
     if not has_qr_code_unlock:
         triggers_to_remove.extend(["door_opened_qrcode", "door_opened_guest_qrcode"])
@@ -745,7 +758,7 @@ def _di_level_is_active(di_mode: int, level: int) -> bool:
     The door state sensor reports the opposite polarity, where level 1 means the
     door is closed.
     """
-    return level == DI_ACTIVE_LEVEL.get(di_mode)
+    return is_di_level_active(di_mode, level) is True
 
 
 async def _attach_biz_event_trigger(

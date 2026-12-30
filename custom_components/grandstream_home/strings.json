@@ -121,6 +121,7 @@
       "abnormal_sound": "Abnormal Sound Alarm",
       "admin_auth_failure": "Backend Admin Continuous Authentication Failure Alarm",
       "admin_key_pressed": "Admin Key Pressed",
+      "call_key_pressed": "Call Button Pressed",
       "cpu_high_usage": "CPU High Usage",
       "cpu_temperature_above": "CPU Temperature Exceeds Threshold",
       "cpu_usage_above": "CPU Usage Exceeds Threshold",
@@ -129,16 +130,28 @@
       "di_1_door_sensor": "DI 1 Door Sensor",
       "di_1_doorbell": "DI 1 Doorbell Call",
       "di_1_open_signal": "DI 1 Open Door Signal",
+      "di_1_quick_key_1": "Digital Input 1 Quick Key 1 Call",
+      "di_1_quick_key_2": "Digital Input 1 Quick Key 2 Call",
+      "di_1_quick_key_3": "Digital Input 1 Quick Key 3 Call",
+      "di_1_quick_key_4": "Digital Input 1 Quick Key 4 Call",
       "di_2": "Digital Input Alarm 2",
       "di_2_alarm": "DI 2 Alarm Input",
       "di_2_door_sensor": "DI 2 Door Sensor",
       "di_2_doorbell": "DI 2 Doorbell Call",
       "di_2_open_signal": "DI 2 Open Door Signal",
+      "di_2_quick_key_1": "Digital Input 2 Quick Key 1 Call",
+      "di_2_quick_key_2": "Digital Input 2 Quick Key 2 Call",
+      "di_2_quick_key_3": "Digital Input 2 Quick Key 3 Call",
+      "di_2_quick_key_4": "Digital Input 2 Quick Key 4 Call",
       "di_3": "Digital Input Alarm 3",
       "di_3_alarm": "DI 3 Alarm Input",
       "di_3_door_sensor": "DI 3 Door Sensor",
       "di_3_doorbell": "DI 3 Doorbell Call",
       "di_3_open_signal": "DI 3 Open Door Signal",
+      "di_3_quick_key_1": "Digital Input 3 Quick Key 1 Call",
+      "di_3_quick_key_2": "Digital Input 3 Quick Key 2 Call",
+      "di_3_quick_key_3": "Digital Input 3 Quick Key 3 Call",
+      "di_3_quick_key_4": "Digital Input 3 Quick Key 4 Call",
       "disk_abnormal": "Disk Status Abnormal",
       "disk_error": "Disk Error/Failure",
       "disk_offline": "Disk Offline",
@@ -155,6 +168,7 @@
       "door_opened_forced": "Door Opened by Force",
       "door_opened_guest_qrcode": "Door Opened by Guest QR Code",
       "door_opened_http": "Door Opened by HTTP",
+      "door_opened_indoor_unit": "Door Opened by Indoor Unit",
       "door_opened_nfc": "Door Opened by NFC",
       "door_opened_password_face": "Door Opened by Password and Face Recognition",
       "door_opened_personal_password": "Door Opened by Personal Password",
@@ -166,8 +180,6 @@
       "door_opened_temp_password": "Door Opened by Temporary Password",
       "door_opened_third_party": "Door Opened by Third Party",
       "door_opened_touch_pass": "Door Opened by Touch Pass",
-      "door_opened_indoor_unit": "Door Opened by Indoor Unit",
-      "call_key_pressed": "Call Button Pressed",
       "doorbell_pressed": "Doorbell Pressed",
       "fan_abnormal": "Fan Status Abnormal",
       "high_temperature": "High Temperature Alarm",
@@ -205,17 +217,134 @@
       }
     },
     "event": {
-      "admin_key": {
-        "name": "Admin Key"
+      "door_access": {
+        "name": "Door access",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "ble": "Door Opened by Bluetooth",
+              "card_face": "Door Opened by Card and Face Recognition",
+              "card_password": "Door Opened by Card and Password",
+              "common_password": "Door Opened by Common Password",
+              "face": "Door Opened by Face Recognition",
+              "face_card": "Door Opened by Face Recognition and Card",
+              "face_password": "Door Opened by Face Recognition and Password",
+              "forced": "Door Opened by Force",
+              "guest_qrcode": "Door Opened by Guest QR Code",
+              "http": "Door Opened by HTTP",
+              "indoor_unit": "Door Opened by Indoor Unit (Local)",
+              "indoor_unit_remote": "Door Opened by Indoor Unit (Remote)",
+              "nfc": "Door Opened by NFC",
+              "password_face": "Door Opened by Password and Face Recognition",
+              "personal_password": "Door Opened by Personal Password",
+              "pin": "Door Opened by PIN Code",
+              "qrcode": "Door Opened by QR Code",
+              "remote": "Door Opened Remotely",
+              "rfid": "Door Opened by RFID Card",
+              "sip": "Door Opened by SIP Call",
+              "temp_password": "Door Opened by Temporary Password",
+              "third_party": "Door Opened by Third Party",
+              "touch_pass": "Door Opened by Touch Pass"
+            }
+          }
+        }
       },
-      "call_key": {
-        "name": "Call Button"
+      "alarm": {
+        "name": "Alarm",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "abnormal_sound": "Abnormal Sound Alarm",
+              "admin_auth_failure": "Backend Admin Continuous Authentication Failure Alarm",
+              "door_close_timeout": "Door Open Timeout Alarm",
+              "high_temperature": "High Temperature Alarm",
+              "hostage": "Duress Alarm",
+              "keypad_error": "Repeated Password Error Alarm",
+              "non_scheduled_access": "Exceeded Access Time Limit Alarm",
+              "personnel_intrusion": "Intrusion/Loitering Alarm",
+              "power_insufficient": "Power Insufficient Alarm",
+              "remote_unlock_wrong_password": "Remote Unlock Wrong Password Alarm",
+              "safe_room_alarm": "Safe Room Alarm",
+              "sd_card_formatted": "SD Card Formatted Alarm",
+              "sd_card_unavailable": "SD Card Unavailable Alarm",
+              "tamper": "Tamper Alarm",
+              "unauthorized_rfid": "Unauthorized Access Alarm"
+            }
+          }
+        }
       },
-      "doorbell": {
-        "name": "Doorbell Key"
+      "key_press": {
+        "name": "Key press",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "admin_key": "Admin key pressed",
+              "call_key": "Call key pressed",
+              "doorbell": "Doorbell pressed",
+              "quick_key_1": "Quick key 1 pressed",
+              "quick_key_2": "Quick key 2 pressed",
+              "quick_key_3": "Quick key 3 pressed",
+              "quick_key_4": "Quick key 4 pressed"
+            }
+          }
+        }
       },
-      "quick_key": {
-        "name": "Quick Key {index}"
+      "digital_input": {
+        "name": "Digital input",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "di_1_alarm_active": "Digital input 1 alarm triggered",
+              "di_1_alarm_inactive": "Digital input 1 alarm cleared",
+              "di_1_door_sensor_active": "Digital input 1 door sensor triggered",
+              "di_1_door_sensor_inactive": "Digital input 1 door sensor cleared",
+              "di_1_doorbell_active": "Digital input 1 doorbell call triggered",
+              "di_1_doorbell_inactive": "Digital input 1 doorbell call cleared",
+              "di_1_open_signal_active": "Digital input 1 open door signal triggered",
+              "di_1_open_signal_inactive": "Digital input 1 open door signal cleared",
+              "di_1_quick_key_1_active": "Digital input 1 quick key 1 call triggered",
+              "di_1_quick_key_1_inactive": "Digital input 1 quick key 1 call cleared",
+              "di_1_quick_key_2_active": "Digital input 1 quick key 2 call triggered",
+              "di_1_quick_key_2_inactive": "Digital input 1 quick key 2 call cleared",
+              "di_1_quick_key_3_active": "Digital input 1 quick key 3 call triggered",
+              "di_1_quick_key_3_inactive": "Digital input 1 quick key 3 call cleared",
+              "di_1_quick_key_4_active": "Digital input 1 quick key 4 call triggered",
+              "di_1_quick_key_4_inactive": "Digital input 1 quick key 4 call cleared",
+              "di_2_alarm_active": "Digital input 2 alarm triggered",
+              "di_2_alarm_inactive": "Digital input 2 alarm cleared",
+              "di_2_door_sensor_active": "Digital input 2 door sensor triggered",
+              "di_2_door_sensor_inactive": "Digital input 2 door sensor cleared",
+              "di_2_doorbell_active": "Digital input 2 doorbell call triggered",
+              "di_2_doorbell_inactive": "Digital input 2 doorbell call cleared",
+              "di_2_open_signal_active": "Digital input 2 open door signal triggered",
+              "di_2_open_signal_inactive": "Digital input 2 open door signal cleared",
+              "di_2_quick_key_1_active": "Digital input 2 quick key 1 call triggered",
+              "di_2_quick_key_1_inactive": "Digital input 2 quick key 1 call cleared",
+              "di_2_quick_key_2_active": "Digital input 2 quick key 2 call triggered",
+              "di_2_quick_key_2_inactive": "Digital input 2 quick key 2 call cleared",
+              "di_2_quick_key_3_active": "Digital input 2 quick key 3 call triggered",
+              "di_2_quick_key_3_inactive": "Digital input 2 quick key 3 call cleared",
+              "di_2_quick_key_4_active": "Digital input 2 quick key 4 call triggered",
+              "di_2_quick_key_4_inactive": "Digital input 2 quick key 4 call cleared",
+              "di_3_alarm_active": "Digital input 3 alarm triggered",
+              "di_3_alarm_inactive": "Digital input 3 alarm cleared",
+              "di_3_door_sensor_active": "Digital input 3 door sensor triggered",
+              "di_3_door_sensor_inactive": "Digital input 3 door sensor cleared",
+              "di_3_doorbell_active": "Digital input 3 doorbell call triggered",
+              "di_3_doorbell_inactive": "Digital input 3 doorbell call cleared",
+              "di_3_open_signal_active": "Digital input 3 open door signal triggered",
+              "di_3_open_signal_inactive": "Digital input 3 open door signal cleared",
+              "di_3_quick_key_1_active": "Digital input 3 quick key 1 call triggered",
+              "di_3_quick_key_1_inactive": "Digital input 3 quick key 1 call cleared",
+              "di_3_quick_key_2_active": "Digital input 3 quick key 2 call triggered",
+              "di_3_quick_key_2_inactive": "Digital input 3 quick key 2 call cleared",
+              "di_3_quick_key_3_active": "Digital input 3 quick key 3 call triggered",
+              "di_3_quick_key_3_inactive": "Digital input 3 quick key 3 call cleared",
+              "di_3_quick_key_4_active": "Digital input 3 quick key 4 call triggered",
+              "di_3_quick_key_4_inactive": "Digital input 3 quick key 4 call cleared"
+            }
+          }
+        }
       }
     },
     "button": {

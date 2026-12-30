@@ -17,7 +17,7 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/GrandstreamEngineering/grandstream_home/issues",
   "requirements": [
-    "grandstream-home-api>=0.1.13"
+    "grandstream-home-api>=0.1.14"
   ],
   "version": "1.0.3",
   "zeroconf": [

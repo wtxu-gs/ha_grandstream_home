@@ -7,12 +7,13 @@ import logging
 from typing import Any
 
 from grandstream_home_api import (
-    DI_ACTIVE_LEVEL,
     DI_MODE_ALARM,
     DI_MODE_DOOR_STATE,
     DI_MODE_DOORBELL_CALL,
     DI_MODE_OPEN_SIGNAL,
-    DI_MODE_SLUGS,
+    DI_MODE_SLUGS_BY_MODE,
+    DI_QUICK_KEY_MODE_SLUGS,
+    is_di_level_active,
     resolve_device_features,
 )
 
@@ -39,10 +40,10 @@ DI_MODE_DEVICE_CLASSES: dict[int, BinarySensorDeviceClass] = {
     DI_MODE_OPEN_SIGNAL: BinarySensorDeviceClass.OPENING,
     DI_MODE_DOOR_STATE: BinarySensorDeviceClass.DOOR,
     DI_MODE_DOORBELL_CALL: BinarySensorDeviceClass.SOUND,
+    **dict.fromkeys(DI_QUICK_KEY_MODE_SLUGS.values(), BinarySensorDeviceClass.SOUND),
 }
 
-# The library maps the wiring mode to its slug, this is the other way around
-DI_MODE_NAMES: dict[int, str] = {mode: slug for slug, mode in DI_MODE_SLUGS.items()}
+DI_MODE_NAMES: dict[int, str] = DI_MODE_SLUGS_BY_MODE
 
 
 class GrandstreamDIBinarySensor(CoordinatorEntity[GrandstreamCoordinator], BinarySensorEntity):
@@ -88,7 +89,7 @@ class GrandstreamDIBinarySensor(CoordinatorEntity[GrandstreamCoordinator], Binar
         state = self._di_state
         if state is None:
             return None
-        return state.level == DI_ACTIVE_LEVEL.get(state.mode)
+        return is_di_level_active(state.mode, state.level) is True
 
     @property
     def device_class(self) -> BinarySensorDeviceClass | None:
